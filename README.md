@@ -125,6 +125,14 @@ quorum with disagreement gives PARTIAL; missing observations do not count as TCP
 failures. Insufficient evidence gives UNKNOWN. See the exact
 [freshness and quorum rules](docs/architecture.md#freshness-and-quorum).
 
+Changing an endpoint's host or port expires its queued/in-flight checks, clears
+current observations and returns its status to UNKNOWN until new checks finish.
+Status transition history is retained. Renaming an endpoint preserves its checks.
+Result submissions accept up to 512 observations regardless of scheduler batch
+size, so reducing that setting does not block an agent's persisted result queue.
+If a batch contains an expired lease, the agent retries its results individually
+and retains any unsent results across outages and restarts.
+
 Imports accept text `example.com:443`, `192.0.2.1:80`, `[2001:db8::1]:443`, CSV with
 `host,port` and optional `name`, [YAML](configs/endpoints.yaml), or separate
 [hosts](configs/hosts.txt) and [ports](configs/ports.txt). The Cartesian product
@@ -172,6 +180,7 @@ See [notification configuration](docs/operations.md#notifications).
 export NRA_TEST_DATABASE_URL='postgres://localhost/nra_test?sslmode=disable'
 go test -race ./...
 go vet ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 cd web
 corepack pnpm test
 corepack pnpm build
@@ -179,6 +188,8 @@ corepack pnpm build
 
 Without `NRA_TEST_DATABASE_URL`, PostgreSQL and end-to-end HTTP tests explicitly
 skip. No paid model calls or external notification accounts are used in tests.
+`make check` and CI run the pinned Go vulnerability scanner against the current
+Go vulnerability database; access to that database is required.
 
 CI also builds and exercises the complete Compose deployment. PostgreSQL tests
 create and drop isolated schemas. Real TCP tests use local listeners; controller

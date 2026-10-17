@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/agent"
@@ -196,4 +197,102 @@ func TestFullHTTPMonitoringAndAuthorization(t *testing.T) {
 	viewer.request(t, "GET", "/endpoints", nil, nil, http.StatusOK)
 	viewer.request(t, "POST", "/endpoints", model.Endpoint{Host: "example.net", Port: 443}, nil, http.StatusForbidden)
 	viewer.request(t, "GET", "/settings", nil, nil, http.StatusForbidden)
+}
+
+func TestPersistedResultsSurviveSmallerControllerBatch(t *testing.T) {
+	store, server := fixture(t)
+	ctx := context.Background()
+	token, err := store.Provision(ctx, model.Agent{
+		Name: "Recovery agent", Region: "west", Network: "isolated", Capacity: 4,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := agent.Config{
+		Controller: server.URL, AllowHTTP: true, Concurrency: 4, BatchSize: 4,
+		PollSeconds: 1, StateFile: filepath.Join(t.TempDir(), "agent.json"),
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	client, err := agent.New(cfg, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = client.Register(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	endpoints := []model.Endpoint{}
+	for port := 443; port < 446; port++ {
+		endpoints = append(endpoints, model.Endpoint{
+			ID: model.ID(), Host: "example.net", Port: port, PolicyID: "default", Enabled: true,
+		})
+	}
+	if err = store.PutEndpoints(ctx, endpoints); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Schedule(ctx); err != nil {
+		t.Fatal(err)
+	}
+	tasks, err := store.Acquire(ctx, client.State.Agent.ID, 4)
+	if err != nil || len(tasks) != 3 {
+		t.Fatalf("expected three leased tasks: %+v, %v", tasks, err)
+	}
+	// Persist synthetic results without probing external targets. A restarted
+	// agent must drain these even if the controller now schedules smaller batches.
+	for _, task := range tasks {
+		now := time.Now().UTC()
+		client.State.Pending = append(client.State.Pending, model.Result{
+			TaskID: task.ID, EndpointID: task.EndpointID, AgentID: task.AgentID,
+			LeaseToken: task.LeaseToken, ScheduledAt: task.ScheduledAt,
+			StartedAt: now, CompletedAt: now.Add(time.Millisecond),
+			DurationMS: 1, LatencyMS: 1, Class: "SUCCESS",
+		})
+	}
+	data, err := json.Marshal(client.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(cfg.StateFile, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	store.Config.BatchSize = 1
+	restarted, err := agent.New(cfg, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = restarted.Cycle(ctx); err != nil {
+		t.Fatalf("smaller scheduling batch blocked persisted results: %v", err)
+	}
+	for _, e := range endpoints {
+		observations, err := store.Observations(ctx, e.ID)
+		if err != nil || len(observations) != 1 {
+			t.Fatalf("persisted observation lost: %+v, %v", observations, err)
+		}
+	}
+	data, err = os.ReadFile(cfg.StateFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved agent.State
+	if err = json.Unmarshal(data, &saved); err != nil || len(saved.Pending) != 0 || saved.Agent.ID != client.State.Agent.ID {
+		t.Fatalf("recovered queue was not durably cleared: %+v, %v", saved, err)
+	}
+
+	for _, size := range []int{0, 513} {
+		batch := make([]model.Result, size)
+		for i := range batch {
+			batch[i] = client.State.Pending[0]
+		}
+		body, _ := json.Marshal(map[string]any{"results": batch})
+		req, _ := http.NewRequest("POST", server.URL+"/api/v1/agent/results", bytes.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+client.State.Token)
+		req.Header.Set("Content-Type", "application/json")
+		response, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusBadRequest {
+			t.Fatalf("result batch of size %d returned %d", size, response.StatusCode)
+		}
+	}
 }
