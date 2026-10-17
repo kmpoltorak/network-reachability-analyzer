@@ -6,7 +6,7 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
-FROM golang:1.27-alpine AS backend
+FROM golang:1.27.2-alpine AS backend
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

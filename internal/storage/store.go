@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -194,28 +195,71 @@ func (s *Store) Policy(ctx context.Context, id string) (model.Policy, error) {
 }
 
 func (s *Store) PutEndpoints(ctx context.Context, es []model.Endpoint) error {
+	es = append([]model.Endpoint(nil), es...)
+	for i := range es {
+		if es[i].PolicyID == "" {
+			es[i].PolicyID = "default"
+		}
+		if es[i].ID == "" {
+			es[i].ID = model.ID()
+		}
+		if err := es[i].Validate(); err != nil {
+			return err
+		}
+	}
+	sort.Slice(es, func(i, j int) bool { return es[i].ID < es[j].ID })
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 	for _, e := range es {
-		if e.PolicyID == "" {
-			e.PolicyID = "default"
-		}
-		if e.ID == "" {
-			e.ID = model.ID()
-		}
-		if err = e.Validate(); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `
+		inserted, err := tx.Exec(ctx, `
 			INSERT INTO endpoints(id, host, port, group_id, policy_id, config, enabled)
 			VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6, $7)
-			ON CONFLICT(id) DO UPDATE SET
-				host = excluded.host, port = excluded.port, group_id = excluded.group_id,
-				policy_id = excluded.policy_id, config = excluded.config, enabled = excluded.enabled`,
+			ON CONFLICT(id) DO NOTHING`,
 			e.ID, e.Host, e.Port, e.GroupID, e.PolicyID, JSON(e), e.Enabled)
+		if err != nil {
+			return err
+		}
+		if inserted.RowsAffected() == 1 {
+			continue
+		}
+		var host string
+		var port int
+		if err = tx.QueryRow(ctx, "SELECT host, port FROM endpoints WHERE id = $1 FOR UPDATE", e.ID).Scan(&host, &port); err != nil {
+			return err
+		}
+		changed := host != e.Host || port != e.Port
+		if changed {
+			// Ingestion holds a shared target lock, so no old result can arrive
+			// between this cleanup and committing the new host/port.
+			_, err = tx.Exec(ctx, `
+				UPDATE assignments SET state = 'expired', agent_id = NULL,
+				lease_token = NULL, lease_until = NULL
+				WHERE endpoint_id = $1 AND state IN ('queued', 'leased')`, e.ID)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Exec(ctx, "DELETE FROM latest_results WHERE endpoint_id = $1", e.ID); err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `
+				INSERT INTO transitions(endpoint_id, previous, state, reason)
+				SELECT endpoint_id, state, 'UNKNOWN', 'target changed; waiting for fresh observations'
+				FROM endpoint_state WHERE endpoint_id = $1 AND state != 'UNKNOWN'`, e.ID)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Exec(ctx, "DELETE FROM endpoint_state WHERE endpoint_id = $1", e.ID); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `
+			UPDATE endpoints SET host = $2, port = $3, group_id = NULLIF($4, ''),
+			policy_id = $5, config = $6, enabled = $7,
+			next_due = CASE WHEN $8 THEN now() ELSE next_due END WHERE id = $1`,
+			e.ID, e.Host, e.Port, e.GroupID, e.PolicyID, JSON(e), e.Enabled, changed)
 		if err != nil {
 			return err
 		}

@@ -12,6 +12,9 @@ import (
 	"time"
 )
 
+// MaxResultBatch is a protocol limit, independent of scheduler batch tuning.
+const MaxResultBatch = 512
+
 func ID() string {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {

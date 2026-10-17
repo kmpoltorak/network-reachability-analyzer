@@ -262,22 +262,43 @@ func (s *Store) Acquire(ctx context.Context, agentID string, limit int) ([]model
 var ErrStaleLease = errors.New("result does not hold a current lease")
 
 func (s *Store) Ingest(ctx context.Context, agentID string, results []model.Result) error {
-	if len(results) == 0 || len(results) > s.Config.BatchSize {
-		return errors.New("result batch outside configured limits")
+	if len(results) == 0 || len(results) > model.MaxResultBatch {
+		return errors.New("result batch must contain 1..512 results")
+	}
+	endpointIDs := map[string]bool{}
+	for _, r := range results {
+		if err := r.Validate(); err != nil {
+			return err
+		}
+		endpointIDs[r.EndpointID] = true
+	}
+	ids := make([]string, 0, len(endpointIDs))
+	for id := range endpointIDs {
+		ids = append(ids, id)
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// Lock targets before tasks, in the same order as inventory updates. A target
+	// edit either removes these observations afterward or fences this whole batch.
+	var targets int
+	err = tx.QueryRow(ctx, `
+		SELECT count(*) FROM (
+			SELECT id FROM endpoints WHERE id = ANY($1) ORDER BY id FOR SHARE
+		) AS locked_targets`, ids).Scan(&targets)
+	if err != nil {
+		return err
+	}
+	if targets != len(ids) {
+		return ErrStaleLease
+	}
 	results = append([]model.Result(nil), results...)
 	sort.Slice(results, func(i, j int) bool { return results[i].TaskID < results[j].TaskID })
 	counters := map[string]int64{}
 	var successes, latencyUS int64
 	for _, r := range results {
-		if err = r.Validate(); err != nil {
-			return err
-		}
 		var endpointID, owner, token, state string
 		var scheduled, lease time.Time
 		var timeout int

@@ -176,22 +176,30 @@ func wait(ctx context.Context, delay time.Duration) bool {
 }
 
 func (c *Client) flush(ctx context.Context) error {
-	if len(c.State.Pending) == 0 {
-		return nil
+	size := len(c.State.Pending)
+	for len(c.State.Pending) > 0 {
+		size = min(size, len(c.State.Pending))
+		err := c.request(ctx, "results", map[string]any{"results": c.State.Pending[:size]}, nil)
+		var status HTTPError
+		if errors.As(err, &status) && status.Status == http.StatusConflict {
+			// One expired lease rejects the transaction. Retry individually so
+			// valid results for other targets survive an edit or a long outage.
+			if size > 1 {
+				size = 1
+				continue
+			}
+			c.Log.Warn("discarding result whose lease expired", "task_id", c.State.Pending[0].TaskID)
+			err = nil
+		}
+		if err != nil {
+			return err
+		}
+		c.State.Pending = c.State.Pending[size:]
+		if err = c.save(); err != nil {
+			return err
+		}
 	}
-	err := c.request(ctx, "results", map[string]any{"results": c.State.Pending}, nil)
-	var status HTTPError
-	if errors.As(err, &status) && status.Status == http.StatusConflict {
-		// Expired leases are fenced by the controller; keeping them would block
-		// every future batch after a long outage.
-		c.Log.Warn("discarding results whose leases expired", "count", len(c.State.Pending))
-		err = nil
-	}
-	if err != nil {
-		return err
-	}
-	c.State.Pending = []model.Result{}
-	return c.save()
+	return nil
 }
 
 func (c *Client) Cycle(ctx context.Context) error {

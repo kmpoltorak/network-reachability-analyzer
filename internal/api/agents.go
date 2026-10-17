@@ -131,8 +131,8 @@ func (s *Server) ingest(w http.ResponseWriter, r *http.Request, id string) {
 	if !decode(w, r, &input) {
 		return
 	}
-	if len(input.Results) == 0 || len(input.Results) > s.Store.Config.BatchSize {
-		problem(w, http.StatusBadRequest, "result batch outside configured limits")
+	if len(input.Results) == 0 || len(input.Results) > model.MaxResultBatch {
+		problem(w, http.StatusBadRequest, "result batch must contain 1..512 results")
 		return
 	}
 	for _, result := range input.Results {

@@ -83,7 +83,7 @@ routes = [
     ("POST", "/agent/register", "Consume a provisioning token", schema({"token": text}), "public"),
     ("POST", "/agent/heartbeat", "Record authenticated agent health", schema({"last_error": text}), "agent"),
     ("POST", "/agent/tasks", "Acquire bounded expiring task leases", schema({"limit": integer}), "agent"),
-    ("POST", "/agent/results", "Idempotently ingest a batch; 409 fences expired leases", schema({"results": {"type": "array", "items": {"$ref": "#/components/schemas/Result"}}}), "agent"),
+    ("POST", "/agent/results", "Idempotently ingest 1..512 results, independent of scheduler batch size; 409 fences expired leases", schema({"results": {"type": "array", "minItems": 1, "maxItems": 512, "items": {"$ref": "#/components/schemas/Result"}}}), "agent"),
     ("GET", "/incidents", "Search and page incident history", None, "viewer"),
     ("GET", "/incidents/{id}", "Incident details and supporting evidence", None, "viewer"),
     ("GET", "/incidents/{id}/timeline", "Paginated evidence and operator timeline", None, "viewer"),

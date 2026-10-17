@@ -217,3 +217,154 @@ func TestLeaseFencingAndControllerRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestEndpointTargetEditInvalidatesOldChecks(t *testing.T) {
+	for _, field := range []string{"host", "port"} {
+		t.Run(field, func(t *testing.T) {
+			s := testStore(t)
+			ctx := context.Background()
+			a := registerAgent(t, s, "west", 2)
+			e := model.Endpoint{ID: model.ID(), Host: "example.com", Port: 443, Enabled: true, PolicyID: "default"}
+			if err := s.PutEndpoints(ctx, []model.Endpoint{e}); err != nil {
+				t.Fatal(err)
+			}
+			acquire := func() model.Task {
+				t.Helper()
+				if err := s.Schedule(ctx); err != nil {
+					t.Fatal(err)
+				}
+				tasks, err := s.Acquire(ctx, a.ID, 2)
+				if err != nil || len(tasks) != 1 {
+					t.Fatalf("expected one scheduled check: %+v, %v", tasks, err)
+				}
+				return tasks[0]
+			}
+			first := acquire()
+			if err := s.Ingest(ctx, a.ID, []model.Result{result(first, "SUCCESS")}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.RefreshEndpoint(ctx, e.ID); err != nil {
+				t.Fatal(err)
+			}
+
+			// Display-only edits must preserve fresh evidence and the next check.
+			e.Name = "Renamed endpoint"
+			if err := s.PutEndpoints(ctx, []model.Endpoint{e}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Endpoint(ctx, e.ID)
+			if err != nil || got.State != "UP" {
+				t.Fatalf("rename discarded current state: %+v, %v", got, err)
+			}
+			if _, err := s.Pool.Exec(ctx, "UPDATE endpoints SET next_due = now() WHERE id = $1", e.ID); err != nil {
+				t.Fatal(err)
+			}
+			inFlight := acquire()
+			if field == "host" {
+				e.Host = "example.net"
+			} else {
+				e.Port = 8443
+			}
+			if err := s.PutEndpoints(ctx, []model.Endpoint{e}); err != nil {
+				t.Fatal(err)
+			}
+			got, err = s.Endpoint(ctx, e.ID)
+			if err != nil || got.State != "UNKNOWN" {
+				t.Fatalf("new target inherited old state: %+v, %v", got, err)
+			}
+			observations, err := s.Observations(ctx, e.ID)
+			if err != nil || len(observations) != 0 {
+				t.Fatalf("new target inherited old observations: %+v, %v", observations, err)
+			}
+			if err := s.Ingest(ctx, a.ID, []model.Result{result(inFlight, "SUCCESS")}); !errors.Is(err, ErrStaleLease) {
+				t.Fatalf("old target's in-flight result accepted: %v", err)
+			}
+			replacement := acquire()
+			if replacement.ID == inFlight.ID || replacement.Host != e.Host || replacement.Port != e.Port {
+				t.Fatalf("replacement uses the old target: %+v", replacement)
+			}
+			if err := s.Ingest(ctx, a.ID, []model.Result{result(replacement, "SUCCESS")}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.RefreshEndpoint(ctx, e.ID); err != nil {
+				t.Fatal(err)
+			}
+			got, err = s.Endpoint(ctx, e.ID)
+			if err != nil || got.State != "UP" {
+				t.Fatalf("replacement check did not restore state: %+v, %v", got, err)
+			}
+			history, err := s.History(ctx, e.ID, 10, 0)
+			if err != nil || len(history) != 3 || history[1]["state"] != "UNKNOWN" {
+				t.Fatalf("target change missing from retained history: %+v, %v", history, err)
+			}
+		})
+	}
+}
+
+func TestTargetEditAndConcurrentIngestion(t *testing.T) {
+	s := testStore(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	a := registerAgent(t, s, "west", 1)
+	e := model.Endpoint{ID: model.ID(), Host: "example.net", Port: 443, Enabled: true, PolicyID: "default"}
+	if err := s.PutEndpoints(ctx, []model.Endpoint{e}); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		if err := s.Schedule(ctx); err != nil {
+			t.Fatal(err)
+		}
+		tasks, err := s.Acquire(ctx, a.ID, 1)
+		if err != nil || len(tasks) != 1 {
+			t.Fatalf("expected one check: %+v, %v", tasks, err)
+		}
+		completed := make(chan error, 1)
+		go func() {
+			completed <- s.Ingest(ctx, a.ID, []model.Result{result(tasks[0], "SUCCESS")})
+		}()
+		e.Port++
+		if err = s.PutEndpoints(ctx, []model.Endpoint{e}); err != nil {
+			t.Fatal(err)
+		}
+		if err = <-completed; err != nil && !errors.Is(err, ErrStaleLease) {
+			t.Fatal(err)
+		}
+		if err = s.RefreshEndpoint(ctx, e.ID); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Endpoint(ctx, e.ID)
+		if err != nil || got.State != "UNKNOWN" {
+			t.Fatalf("concurrent old result changed the new target: %+v, %v", got, err)
+		}
+	}
+}
+
+func TestTargetEditRollsBackOnDuplicateAddress(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	a := registerAgent(t, s, "west", 1)
+	e := model.Endpoint{ID: "first", Host: "example.com", Port: 443, Enabled: true, PolicyID: "default"}
+	other := model.Endpoint{ID: "second", Host: "example.net", Port: 443, Enabled: true, PolicyID: "default"}
+	if err := s.PutEndpoints(ctx, []model.Endpoint{e, other}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Schedule(ctx); err != nil {
+		t.Fatal(err)
+	}
+	tasks, err := s.Acquire(ctx, a.ID, 1)
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("expected one check: %+v, %v", tasks, err)
+	}
+	e.Port = 8443
+	other.Host, other.Port = e.Host, e.Port
+	if err = s.PutEndpoints(ctx, []model.Endpoint{e, other}); err == nil {
+		t.Fatal("duplicate target address accepted")
+	}
+	got, err := s.Endpoint(ctx, e.ID)
+	if err != nil || got.Port != 443 {
+		t.Fatalf("failed update changed the target: %+v, %v", got, err)
+	}
+	if err = s.Ingest(ctx, a.ID, []model.Result{result(tasks[0], "SUCCESS")}); err != nil {
+		t.Fatalf("rolled-back edit expired an existing lease: %v", err)
+	}
+}
