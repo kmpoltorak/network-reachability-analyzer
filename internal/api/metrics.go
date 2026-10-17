@@ -49,6 +49,11 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 		s.failure(w, err)
 		return
 	}
+	usage, err := s.Store.LLMUsageToday(r.Context())
+	if err != nil {
+		s.failure(w, err)
+		return
+	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	for _, state := range []string{"UP", "DOWN", "PARTIAL", "UNKNOWN"} {
 		fmt.Fprintf(w, "nra_endpoints{state=%q} %d\n", state, d.States[state])
@@ -78,4 +83,28 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	runtime.ReadMemStats(&memory)
 	fmt.Fprintf(w, "nra_controller_heap_bytes %d\nnra_controller_goroutines %d\n", memory.HeapAlloc, runtime.NumGoroutine())
 	fmt.Fprintf(w, "nra_database_connections %d\n", s.Store.Pool.Stat().TotalConns())
+	queries := s.Store.QueryMetrics()
+	fmt.Fprintln(w, "# TYPE nra_database_query_duration_seconds histogram")
+	for _, bucket := range queries.Buckets {
+		fmt.Fprintf(w, "nra_database_query_duration_seconds_bucket{le=%q} %d\n", fmt.Sprint(bucket.UpperSeconds), bucket.Count)
+	}
+	fmt.Fprintf(w, "nra_database_query_duration_seconds_bucket{le=\"+Inf\"} %d\n", queries.Count)
+	fmt.Fprintf(w, "nra_database_query_duration_seconds_count %d\n", queries.Count)
+	fmt.Fprintf(w, "nra_database_query_duration_seconds_sum %g\n", queries.DurationSeconds)
+	fmt.Fprintln(w, "# TYPE nra_database_query_errors_total counter")
+	fmt.Fprintf(w, "nra_database_query_errors_total %d\n", queries.Errors)
+	// UTC-day gauges reset at midnight; they must not be exported as counters.
+	for _, metric := range []struct {
+		name  string
+		value float64
+	}{
+		{"nra_llm_requests_today", float64(usage.Requests)},
+		{"nra_llm_input_tokens_today", float64(usage.InputTokens)},
+		{"nra_llm_output_tokens_today", float64(usage.OutputTokens)},
+		{"nra_llm_reported_estimated_cost_today", usage.ReportedCost},
+		{"nra_llm_reserved_tokens_today", float64(usage.ReservedTokens)},
+		{"nra_llm_reserved_estimated_cost_today", usage.ReservedCost},
+	} {
+		fmt.Fprintf(w, "# TYPE %s gauge\n%s %g\n", metric.name, metric.name, metric.value)
+	}
 }

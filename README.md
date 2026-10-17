@@ -151,6 +151,9 @@ bearer credentials. An authenticated endpoint request body is:
 
 Health endpoints: `/healthz`, `/readyz`. Prometheus: `/metrics`, authenticated with
 an operator session or bearer `NRA_METRICS_TOKEN` of at least 32 bytes.
+Metrics include database query-duration histograms and errors, plus current-UTC-day
+LLM tokens and estimated costs with separate budget reservations. Their scope and
+reset rules are documented in [operations](docs/operations.md#database-and-ai-metrics).
 
 ## Incidents, AI and alerting
 

@@ -22,8 +22,9 @@ import (
 var schema embed.FS
 
 type Store struct {
-	Pool   *pgxpool.Pool
-	Config config.Config
+	Pool    *pgxpool.Pool
+	Config  config.Config
+	queries *queryMetrics
 }
 
 func Open(ctx context.Context, c config.Config) (*Store, error) {
@@ -35,11 +36,17 @@ func Open(ctx context.Context, c config.Config) (*Store, error) {
 	pc.ConnConfig.ConnectTimeout = 5 * time.Second
 	pc.ConnConfig.RuntimeParams["statement_timeout"] = "10000"
 	pc.ConnConfig.RuntimeParams["lock_timeout"] = "3000"
+	queries := &queryMetrics{stats: QueryStats{Buckets: []QueryBucket{
+		{UpperSeconds: .001}, {UpperSeconds: .005}, {UpperSeconds: .01},
+		{UpperSeconds: .05}, {UpperSeconds: .1}, {UpperSeconds: .5},
+		{UpperSeconds: 1}, {UpperSeconds: 5}, {UpperSeconds: 10},
+	}}}
+	pc.ConnConfig.Tracer = queries
 	pool, err := pgxpool.NewWithConfig(ctx, pc)
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{Pool: pool, Config: c}
+	s := &Store{Pool: pool, Config: c, queries: queries}
 	if err = pool.Ping(ctx); err != nil {
 		pool.Close()
 		return nil, errors.New("database unavailable")

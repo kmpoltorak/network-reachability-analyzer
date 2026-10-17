@@ -12,6 +12,33 @@ type Sample struct {
 	LatencyMS float64   `json:"latency_ms"`
 }
 
+type LLMUsage struct {
+	Requests                   int64
+	InputTokens, OutputTokens  int64
+	ReservedTokens             int64
+	ReportedCost, ReservedCost float64
+}
+
+// Reported usage includes completed successful analyses today. Reservations
+// also include failed/interrupted attempts whose provider billing is uncertain.
+func (s *Store) LLMUsageToday(ctx context.Context) (LLMUsage, error) {
+	var usage LLMUsage
+	err := s.Pool.QueryRow(ctx, `
+		SELECT COALESCE(sum(input_tokens), 0), COALESCE(sum(output_tokens), 0),
+		COALESCE(sum(estimated_cost), 0) FROM analyses
+		WHERE status = 'done' AND completed_at >= date_trunc('day', now(), 'UTC')`).
+		Scan(&usage.InputTokens, &usage.OutputTokens, &usage.ReportedCost)
+	if err != nil {
+		return usage, err
+	}
+	err = s.Pool.QueryRow(ctx, `
+		SELECT COALESCE(sum(requests), 0), COALESCE(sum(reserved_tokens), 0),
+		COALESCE(sum(estimated_cost), 0) FROM llm_daily
+		WHERE day = (now() AT TIME ZONE 'UTC')::date`).
+		Scan(&usage.Requests, &usage.ReservedTokens, &usage.ReservedCost)
+	return usage, err
+}
+
 type Dashboard struct {
 	States               map[string]int   `json:"states"`
 	AgentsOnline         int              `json:"agents_online"`

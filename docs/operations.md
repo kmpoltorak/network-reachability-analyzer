@@ -91,4 +91,24 @@ Container logs: `docker compose --profile agents logs`.
 Logs are structured JSON on stdout. Metrics cover queue pressure, check outcomes,
 latency buckets, controller heap/goroutines, database connections, incidents, AI
 activity and delivery outcomes. Background-operation duration counters cover main
-engine loops; individual SQL queries do not have separate latency histograms.
+engine loops.
+
+### Database and AI metrics
+
+| Metric | Meaning |
+|---|---|
+| `nra_database_query_duration_seconds` | Cumulative histogram for completed pgx Query, QueryRow and Exec calls |
+| `nra_database_query_errors_total` | Completed calls returning an error, including cancellation |
+| `nra_llm_requests_today` | Attempts with a reserved budget in the current UTC day |
+| `nra_llm_input_tokens_today`, `nra_llm_output_tokens_today` | Provider-reported usage from successful analyses completed today |
+| `nra_llm_reported_estimated_cost_today` | Estimated cost of those successful analyses at configured token prices |
+| `nra_llm_reserved_tokens_today`, `nra_llm_reserved_estimated_cost_today` | Conservative reservations for today's attempts, including failures/interruption |
+
+Database timing is process-local and resets when that controller restarts. It
+includes row consumption for Query/QueryRow, but excludes waiting to acquire a
+pooled connection. It has fixed buckets, includes failed calls and retains no SQL
+text or parameters. Scrape each controller separately when running replicas.
+
+AI day values are gauges, reset at midnight UTC and read shared PostgreSQL state.
+They must not be summed across controller replicas. Failed requests can incur
+provider charges without reported usage; reservations are not billing totals.
