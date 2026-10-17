@@ -1,0 +1,94 @@
+# Configuration and operations
+
+## Configuration
+
+Precedence: defaults, YAML, saved non-secret settings, environment. Settings saved
+in the UI apply when the controllers restart; restart all replicas when changing
+health or lease policies. Secrets always come from the environment.
+
+Required: `NRA_DATABASE_URL` and a 12–72 byte `NRA_ADMIN_PASSWORD`. Other overrides
+use uppercase YAML names with `NRA_`: `NRA_BATCH_SIZE`, `NRA_LEASE_SECONDS`,
+`NRA_HISTORY_DAYS`, `NRA_LLM_COOLDOWN_SECONDS`, etc. See
+[controller.yaml](../configs/controller.yaml) and `internal/config/config.go`.
+
+Defaults: batch 100, agent considered unavailable after 90 seconds, lease 120
+seconds, 10,000 pending tasks, raw history off, transitions/resolved incidents
+retained 30 days. The minimum lease is 65 seconds, covering the maximum 60-second
+check deadline. Agents heartbeat every 15 seconds.
+
+## AI providers
+
+Use `provider: compatible` with a base such as `https://api.openai.com/v1`, or
+`provider: ollama` with the server root. Select a model explicitly. Compatible
+providers must support `chat/completions`, `max_completion_tokens` and JSON Schema
+`response_format`; other protocols require an adapter. Reference:
+[official Chat Completions API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create).
+
+Set `NRA_LLM_API_KEY` if required. Standard tests use local fake responses. Daily
+reservations use UTC boundaries and worst-case input/output token budgets before
+dispatch. Failed/interrupted requests keep their reservation. Cost limits depend
+on the token prices you supply and are not provider billing totals.
+
+Input uses a conservative byte-based token budget; oversized evidence is rejected
+and the failure appears in analysis history. Material incident changes are debounced
+and respect cooldown. Unchanged unresolved significant incidents are reconsidered
+after at least an hour. Manual reanalysis also respects cooldown.
+
+## Notifications
+
+Create a destination, then reference its ID in a rule:
+
+| Channel | Fields | Secret source |
+|---|---|---|
+| HTTP webhook | kind=webhook, url or url_env | optional bearer secret_env |
+| Slack | kind=slack, url_env | entire secret webhook URL in NRA_NOTIFY_* |
+| SMTP | kind=smtp, smtp_host, smtp_port, smtp_user, from, to | password secret_env |
+| Telegram | kind=telegram, chat_id | bot token secret_env |
+
+Public URLs cannot embed credentials or query strings. Keep secret webhook URLs
+in environment references. SMTP requires verified STARTTLS; implicit TLS on port
+465 is not implemented.
+
+Compose forwards the example notification variables listed in `compose.yaml`.
+For a custom `NRA_NOTIFY_*` reference, also add that variable to the controller
+service's environment; placing it in `.env` alone does not forward it into a container.
+
+The pending delivery queue is capped at 1,000, with four workers per controller,
+five attempts and exponential backoff with jitter. At most 20 new notifications
+per destination per minute are admitted. Excess and maintenance events are recorded
+as suppressed and reconsidered. Acknowledgement stops new problem evaluation and
+escalation; an already queued message may still be delivered. Recovery is separate.
+
+## Backups and upgrades
+
+Back up PostgreSQL and all agent state directories/volumes. Test restores before
+upgrading. Migrations run transactionally at startup under an advisory lock.
+Recreating containers should preserve named volumes. Never remove volumes as a
+routine upgrade step.
+
+The Compose helper preserves `.env` and agent identities. If an unused one-hour
+provisioning token expires before an agent first starts, remove only the matching
+`NRA_PROVISION_TOKEN_WEST` or `_EAST` line and rerun the helper. Do not delete a
+working identity to rotate credentials.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Startup fails | PostgreSQL, startup validation, password length, TLS files |
+| Browser stays signed out | HTTPS, secure cookies, same-origin API |
+| Login rate limited | Retry after 15 minutes; direct client address is the rate-limit key |
+| Registration fails | One-use token expiry/consumption, HTTPS certificate trust |
+| Agent state rejected | Mode 0600, writable parent directory, intact state file |
+| UNKNOWN | Policy enabled, matching labels, healthy agents, enough fresh replicas |
+| Task backlog | Capacity, pending-task age, database latency, scheduler batch |
+| PARTIAL | Compare per-agent observations and failure domains |
+| AI failure | Provider protocol, model, key, schema, input/daily budgets |
+| Notification failure | Delivery history, environment references, remote status, SMTP STARTTLS |
+| Compose failure | Running Docker daemon, Compose version, .env permissions, container logs |
+
+Container logs: `docker compose --profile agents logs`.
+Logs are structured JSON on stdout. Metrics cover queue pressure, check outcomes,
+latency buckets, controller heap/goroutines, database connections, incidents, AI
+activity and delivery outcomes. Background-operation duration counters cover main
+engine loops; individual SQL queries do not have separate latency histograms.

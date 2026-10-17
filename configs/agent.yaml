@@ -1,0 +1,6 @@
+controller: https://controller.example.com
+allow_http: false
+state_file: /var/lib/nra-agent/agent-state.json
+concurrency: 32
+batch_size: 32
+poll_seconds: 2

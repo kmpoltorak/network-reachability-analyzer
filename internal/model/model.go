@@ -40,6 +40,9 @@ func DefaultPolicy() Policy {
 }
 
 func (p Policy) Validate() error {
+	if len(p.Name) < 1 || len(p.Name) > 100 {
+		return errors.New("policy name must contain 1..100 bytes")
+	}
 	if p.Mode != "sharded" && p.Mode != "replicated" {
 		return errors.New("mode must be sharded or replicated")
 	}

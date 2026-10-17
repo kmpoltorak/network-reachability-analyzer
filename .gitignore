@@ -6,5 +6,10 @@ coverage/
 *.tsbuildinfo
 *.local.yaml
 agent-state.json
+docs/PROGRESS.md
+.local-notes/
+docs/benchmarks/*-resource.txt
+__pycache__/
+*.pyc
 web/dist/*
 !web/dist/.keep

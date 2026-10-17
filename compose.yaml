@@ -1,0 +1,92 @@
+name: network-reachability-analyzer
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nra
+      POSTGRES_USER: nra
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python3 scripts/compose.py start first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U nra -d nra]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  controller:
+    build:
+      context: .
+      target: controller
+    environment:
+      NRA_DATABASE_URL: postgres://nra:${POSTGRES_PASSWORD}@postgres:5432/nra?sslmode=disable
+      NRA_ADMIN_USER: ${NRA_ADMIN_USER:-admin}
+      NRA_ADMIN_PASSWORD: ${NRA_ADMIN_PASSWORD:?Set a generated admin password}
+      NRA_METRICS_TOKEN: ${NRA_METRICS_TOKEN:-}
+      NRA_LLM_API_KEY: ${NRA_LLM_API_KEY:-}
+      NRA_NOTIFY_SLACK_URL: ${NRA_NOTIFY_SLACK_URL:-}
+      NRA_NOTIFY_WEBHOOK_TOKEN: ${NRA_NOTIFY_WEBHOOK_TOKEN:-}
+      NRA_NOTIFY_TELEGRAM_TOKEN: ${NRA_NOTIFY_TELEGRAM_TOKEN:-}
+      NRA_NOTIFY_SMTP_PASSWORD: ${NRA_NOTIFY_SMTP_PASSWORD:-}
+    ports:
+      - 127.0.0.1:${NRA_PORT:-8080}:8080
+    volumes:
+      - ./configs/controller.compose.yaml:/etc/nra/controller.yaml:ro
+    command: [-config, /etc/nra/controller.yaml]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  agent-west:
+    profiles: [agents]
+    build:
+      context: .
+      target: agent
+    environment:
+      NRA_PROVISION_TOKEN: ${NRA_PROVISION_TOKEN_WEST:-}
+    volumes:
+      - ./configs/agent.compose.yaml:/etc/nra/agent.yaml:ro
+      - agent-west-data:/var/lib/nra
+    command: [-config, /etc/nra/agent.yaml]
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  agent-east:
+    profiles: [agents]
+    build:
+      context: .
+      target: agent
+    environment:
+      NRA_PROVISION_TOKEN: ${NRA_PROVISION_TOKEN_EAST:-}
+    volumes:
+      - ./configs/agent.compose.yaml:/etc/nra/agent.yaml:ro
+      - agent-east-data:/var/lib/nra
+    command: [-config, /etc/nra/agent.yaml]
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+volumes:
+  postgres-data:
+  agent-west-data:
+  agent-east-data:

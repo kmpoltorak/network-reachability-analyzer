@@ -51,3 +51,11 @@ func TestEndpointValidation(t *testing.T) {
 		t.Fatal("accepted invalid port")
 	}
 }
+
+func TestPolicyRequiresName(t *testing.T) {
+	p := DefaultPolicy()
+	p.Name = ""
+	if p.Validate() == nil {
+		t.Fatal("unnamed policy accepted")
+	}
+}

@@ -1,15 +1,67 @@
 # Network Reachability Analyzer
 
-Distributed TCP reachability monitoring with a Go controller, outbound-only Go
-agents, PostgreSQL, and an embedded React interface.
+Distributed TCP monitoring with a Go controller, outbound-only agents, PostgreSQL
+and an embedded React management interface. Observations from different locations
+remain separate; every aggregated status includes its reasoning.
 
-Implementation is in progress. The controller, agents and React frontend build.
-PostgreSQL/HTTP integration tests exercise monitoring, authentication, quorum,
-lease fencing, incident creation, notification deduplication and AI failure handling.
-See [docs/PROGRESS.md](docs/PROGRESS.md) for outstanding work and verification.
-`prompt.md` is the requested specification, not a list of implemented features.
+```mermaid
+flowchart LR
+  Browser[Operator browser] -->|HTTPS: UI and API| Controller[Go controller + embedded React]
+  West[Agent: network west] -->|Outbound HTTPS| Controller
+  East[Agent: network east] -->|Outbound HTTPS| Controller
+  West -->|TCP checks| Targets[Authorized endpoints]
+  East -->|TCP checks| Targets
+  Controller --> DB[(PostgreSQL)]
+  Controller --> Notifications[Webhook / Slack / SMTP / Telegram]
+  Controller -. Optional advisory analysis .-> LLM[Compatible API / Ollama]
+```
 
-## Current development setup
+## Capabilities
+
+- IPv4, IPv6 and DNS targets, groups, labels, policies and import previews.
+- Sharded and replicated monitoring, bounded TCP workers and overall deadlines.
+- Task leases, idempotent results and UP / DOWN / PARTIAL / UNKNOWN quorum states.
+- Explainable endpoint, location, agent and shared-network incident hypotheses.
+- Incident acknowledgement, notes, recovery, resolution and reopening.
+- Alert routing, cooldowns, maintenance, escalation and durable delivery history.
+- Optional schema-validated AI advice with redaction and usage budgets.
+- Operator roles, CSRF-protected sessions and separate agent credentials.
+- Integrated React dashboard, Prometheus metrics, structured logs and health checks.
+
+Details: [architecture](docs/architecture.md), [security](docs/security.md),
+[operations](docs/operations.md), [OpenAPI](docs/openapi.json),
+[synthetic benchmarks and their limits](docs/benchmarks.md).
+
+## Quick start: Docker Compose
+
+Requirements: Docker with Compose, Python 3 and a running Docker daemon.
+
+```sh
+git clone https://github.com/kmpoltorak/network-reachability-analyzer.git
+cd network-reachability-analyzer
+python3 scripts/compose.py start
+```
+
+The helper builds the images, starts PostgreSQL and the controller, and provisions
+two sample agents through the real API. It generates credentials in a private,
+Git-ignored `.env`. It creates no monitoring targets and prints no secrets.
+
+Open `http://127.0.0.1:8080`. Read the initial administrator credentials from your
+private `.env`, then add authorized endpoints in **Endpoints**. Both sample agents
+share one host; independent monitoring locations require agents on remote networks.
+
+```sh
+docker compose --profile agents ps
+docker compose --profile agents logs -f controller agent-west agent-east
+docker compose --profile agents down
+```
+
+Named volumes preserve data. `down --volumes` deletes it; use that only for a
+deliberate reset. Back up PostgreSQL and agent identity volumes. The default service
+binds to host loopback and uses HTTP on its private network. Configure a trusted
+HTTPS reverse proxy and secure cookies before exposing it remotely.
+
+## Native development
 
 Requirements: Go 1.26 or later, Node 20.19 or later, pnpm 10.34.7, PostgreSQL 17.
 
@@ -24,8 +76,9 @@ go build -o bin/agent ./cmd/agent
 
 Set `NRA_DATABASE_URL` to your PostgreSQL connection URL and
 `NRA_ADMIN_PASSWORD` to a generated 12–72 byte password, then run
-`bin/controller`. The initial username is `admin`. Password changes in the
-environment do not reset an existing account.
+`bin/controller -config configs/controller.yaml`. The initial username is `admin`.
+Bootstrap creates an account only if its username does not exist; changing the
+environment password does not reset an existing account. Use the settings UI.
 
 The default listener is `127.0.0.1:8080`. Secure session cookies require HTTPS;
 configure `tls_cert` and `tls_key`, or terminate TLS at a trusted reverse proxy.
@@ -33,6 +86,86 @@ For localhost development only, set `NRA_SECURE_COOKIES=false`.
 
 Build the frontend before Go: its assets are embedded into the controller.
 Vite development mode proxies the API to `127.0.0.1:8080`.
+
+## Agent provisioning
+
+Use **Agents → Provision agent** to set its name, region, network failure domain,
+labels and capacity. The one-use token expires after an hour. On the remote host,
+configure [agent.yaml](configs/agent.yaml), supply `NRA_PROVISION_TOKEN` in a private
+environment file and run `bin/agent -config /path/to/agent.yaml`.
+
+Agents only need outbound controller and target access. Their private mode-0600
+state file holds identity, credential and pending results. Preserve it across
+restarts. Rotation revokes the old credential immediately: stop the service,
+replace `token` in that private file and restart. Agents cannot manage inventory.
+
+### Linux service installation
+
+Build a Linux binary, then install the provided systemd service on the agent host:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/nra-agent-linux-amd64 ./cmd/agent
+sudo sh scripts/install-agent.sh ./bin/nra-agent-linux-amd64 --no-start
+sudoedit /etc/nra-agent/agent.yaml
+sudoedit /etc/nra-agent/agent.env
+sudo systemctl start nra-agent
+sudo journalctl -u nra-agent -f
+```
+
+Configure the HTTPS controller URL and a one-use provisioning token before the
+first start. The installer creates a dedicated system user and enables autostart.
+For ARM64 builds, updates, credential rotation, permissions and uninstall, see
+[the Linux service guide](docs/linux-agent.md).
+
+## Endpoints and monitoring modes
+
+The default policy is sharded: one agent, 10-minute interval, 5-second overall
+DNS/connect deadline. Replicated policies compare independent agents. A fresh
+quorum with disagreement gives PARTIAL; missing observations do not count as TCP
+failures. Insufficient evidence gives UNKNOWN. See the exact
+[freshness and quorum rules](docs/architecture.md#freshness-and-quorum).
+
+Imports accept text `example.com:443`, `192.0.2.1:80`, `[2001:db8::1]:443`, CSV with
+`host,port` and optional `name`, [YAML](configs/endpoints.yaml), or separate
+[hosts](configs/hosts.txt) and [ports](configs/ports.txt). The Cartesian product
+requires explicit confirmation. Preview validates and deduplicates; apply rejects
+an import with errors. Each import is limited to 10,000 rows and 1 MiB.
+
+## API
+
+[OpenAPI](docs/openapi.json) documents `/api/v1`. Operators log in at `/auth/login`;
+mutations send the returned session cookie and `X-CSRF-Token`. Agents use separate
+bearer credentials. An authenticated endpoint request body is:
+
+```json
+{"host":"example.com","port":443,"name":"Example HTTPS","enabled":true,"policy_id":"default"}
+```
+
+Health endpoints: `/healthz`, `/readyz`. Prometheus: `/metrics`, authenticated with
+an operator session or bearer `NRA_METRICS_TOKEN` of at least 32 bytes.
+
+## Incidents, AI and alerting
+
+Examples of deterministic hypotheses:
+
+- Fresh failure quorum without successes: possible endpoint failure.
+- One location fails while another succeeds: possible location-specific failure.
+- Missing agent heartbeat: possible agent failure; missing checks are not TCP failures.
+- Multiple targets fail in one domain: possible shared-network failure with sampled evidence.
+
+The incident UI shows supporting observations, contradictions, timeline, notes and
+actions. AI is optional and advisory. Configure a compatible `/v1` API base or an
+Ollama server, select a model and supply `NRA_LLM_API_KEY` when needed. No LLM
+credentials are needed for normal monitoring or alerts. Model output cannot change
+monitoring facts, execute commands or perform remediation.
+
+Configure notification destinations and rules in the UI. Slack secret URLs use
+`url_env`; tokens/passwords use `secret_env`, referencing `NRA_NOTIFY_*` variables.
+SMTP requires STARTTLS. Rules route by severity, classification, labels, group and
+region. Unchanged evidence is deduplicated; recovery can trigger a separate message.
+See [notification configuration](docs/operations.md#notifications).
+
+## Tests and capacity
 
 ```sh
 # A dedicated test database is recommended; tests create and drop private schemas.
@@ -47,28 +180,25 @@ corepack pnpm build
 Without `NRA_TEST_DATABASE_URL`, PostgreSQL and end-to-end HTTP tests explicitly
 skip. No paid model calls or external notification accounts are used in tests.
 
-## Implemented paths
+CI also builds and exercises the complete Compose deployment. PostgreSQL tests
+create and drop isolated schemas. Real TCP tests use local listeners; controller
+load tests synthesize observations and make no probes to monitored targets.
+CI also drops TCP SYN packets inside a private Linux network namespace to verify
+the actual connection deadline. No host firewall or external target is used.
 
-- Session authentication with CSRF checks and admin/operator/viewer roles.
-- Endpoint CRUD, bulk enable/disable/delete, imports with validation previews.
-- Groups and sharded/replicated monitoring policies with agent label selectors.
-- One-use agent provisioning, private identity/result files, token rotation.
-- Bounded TCP checks, task leases and idempotent result processing.
-- Freshness/quorum aggregation and deterministic endpoint/location/agent/shared-network incidents.
-- Incident notes, acknowledgement, resolution, reopening and evidence timelines.
-- Optional compatible-API/Ollama analysis queues, redaction and daily reservations.
-- Alert rules, maintenance, escalation, durable delivery and recovery notifications.
-- Webhook, Slack, Telegram and STARTTLS SMTP adapter implementations.
-- Dashboard, management forms, Prometheus metrics and health/readiness endpoints.
+[Measured benchmarks](docs/benchmarks.md) cover 10k, 50k and 100k synthetic endpoints.
+They are not a real-network or agent capacity guarantee. More agents help only
+while the controller, PostgreSQL and network have sufficient resources.
 
-SMTP, container deployment, large-inventory capacity and Linux installation have
-not yet been validated. Do not treat this checkpoint as a production release.
+## Operational limits
 
-## Development
+- Aggregation refresh is asynchronous and bounded; large inventories can delay stale-state updates.
+- Physical independence depends on correctly placed and labelled agents.
+- At-least-once notification delivery can repeat after remote acceptance and a worker crash.
+- Shared incident evidence is sampled; classifications remain hypotheses.
+- Saved settings apply on restart and environment overrides win. Secrets stay outside the UI.
+- Default retention is 30 days for transitions and resolved incidents; raw history is opt-in.
 
-Work takes place on feature branches. Behavior changes require tests, including
-a sabotage check proving that the test detects a broken implementation. Before
-opening a PR, review the diff for unnecessary complexity using `ponytail-review`.
-
-No benchmark or deployment results have been recorded yet. Docker/Podman and
-Linux systemd installation instructions will be added in the next stages.
+Startup, authentication, agent and delivery troubleshooting is covered in
+[operations](docs/operations.md). Security boundaries are documented in
+[security](docs/security.md).

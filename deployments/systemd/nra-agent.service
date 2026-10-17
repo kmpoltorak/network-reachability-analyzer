@@ -1,0 +1,46 @@
+[Unit]
+Description=Network Reachability Analyzer agent
+Documentation=https://github.com/kmpoltorak/network-reachability-analyzer
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=nra-agent
+Group=nra-agent
+WorkingDirectory=/var/lib/nra-agent
+EnvironmentFile=-/etc/nra-agent/agent.env
+ExecStart=/usr/local/bin/nra-agent -config /etc/nra-agent/agent.yaml
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+StateDirectory=nra-agent
+StateDirectoryMode=0700
+UMask=0077
+LimitNOFILE=4096
+TasksMax=128
+MemoryMax=256M
+
+# The agent only needs outbound sockets and its private identity/result directory.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
