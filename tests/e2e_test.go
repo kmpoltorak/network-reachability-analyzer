@@ -23,6 +23,7 @@ import (
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/config"
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/model"
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/storage"
+	"github.com/kmpoltorak/network-reachability-analyzer/web"
 )
 
 func fixture(t *testing.T) (*storage.Store, *httptest.Server) {
@@ -55,7 +56,7 @@ func fixture(t *testing.T) (*storage.Store, *httptest.Server) {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	s := &api.Server{Store: store, Log: log, Version: "test"}
-	server := httptest.NewServer(s.Handler(http.NotFoundHandler()))
+	server := httptest.NewServer(s.Handler(web.Handler()))
 	t.Cleanup(func() {
 		server.Close()
 		store.Close()

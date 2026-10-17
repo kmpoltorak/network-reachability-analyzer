@@ -3157,6 +3157,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "online": {
+            "type": "boolean"
+          },
           "last_seen": {
             "type": "string"
           },

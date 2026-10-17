@@ -45,6 +45,19 @@ jobs:
       - name: Go vulnerability scan
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: go test -race -count=1 ./...
+      - name: Install browser test runtime
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - name: Real browser workflows with an isolated database
+        run: pnpm test:browser
+        working-directory: web
+      - name: Browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-diagnostics
+          path: web/test-results
+          if-no-files-found: ignore
       - name: TCP timeout inside an isolated network namespace
         run: |
           go test -c -o /tmp/nra-checker.test ./internal/checker

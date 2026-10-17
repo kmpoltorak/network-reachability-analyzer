@@ -4,6 +4,8 @@ bin/
 node_modules/
 .pnpm-store/
 coverage/
+test-results/
+playwright-report/
 *.tsbuildinfo
 *.local.yaml
 agent-state.json

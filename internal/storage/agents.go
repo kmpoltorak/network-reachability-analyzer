@@ -79,9 +79,10 @@ func (s *Store) Agents(ctx context.Context, limit, offset int) ([]model.Agent, i
 	}
 	rows, err := s.Pool.Query(ctx, `
 		SELECT a.config, a.last_seen, a.enabled, a.last_error,
+		       a.enabled AND a.last_seen > now() - make_interval(secs => $3),
 		       (SELECT count(*) FROM assignments t WHERE t.agent_id = a.id
 		        AND t.state IN ('queued', 'leased'))
-		FROM agents a ORDER BY a.id LIMIT $1 OFFSET $2`, limit, offset)
+		FROM agents a ORDER BY a.id LIMIT $1 OFFSET $2`, limit, offset, s.Config.AgentDeadSeconds)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -89,7 +90,7 @@ func (s *Store) Agents(ctx context.Context, limit, offset int) ([]model.Agent, i
 	agents := []model.Agent{}
 	for rows.Next() {
 		var a model.Agent
-		if err := rows.Scan(&a, &a.LastSeen, &a.Enabled, &a.LastError, &a.Workload); err != nil {
+		if err := rows.Scan(&a, &a.LastSeen, &a.Enabled, &a.LastError, &a.Online, &a.Workload); err != nil {
 			return nil, 0, err
 		}
 		agents = append(agents, a)

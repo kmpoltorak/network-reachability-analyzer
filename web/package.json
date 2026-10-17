@@ -8,19 +8,21 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "test": "vitest run",
-    "format": "prettier --write src vite.config.ts package.json tsconfig.json index.html",
-    "format:check": "prettier --check src vite.config.ts package.json tsconfig.json index.html"
+    "test:browser": "cd .. && NRA_BROWSER_TEST=1 go test -race -v ./tests -run '^TestBrowserWorkflows$' -count=1 -timeout=5m",
+    "format": "prettier --write src e2e playwright.config.ts vite.config.ts package.json tsconfig.json index.html",
+    "format:check": "prettier --check src e2e playwright.config.ts vite.config.ts package.json tsconfig.json index.html"
   },
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@testing-library/react": "^16.0.0",
     "@testing-library/user-event": "^14.0.0",
+    "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/node": "^22.0.0",
     "@vitejs/plugin-react": "^6.1.2",
     "jsdom": "^27.0.0",
     "prettier": "^3.0.0",
