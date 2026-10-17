@@ -1,0 +1,10 @@
+.env
+*.log
+bin/
+node_modules/
+coverage/
+*.tsbuildinfo
+*.local.yaml
+agent-state.json
+web/dist/*
+!web/dist/.keep
