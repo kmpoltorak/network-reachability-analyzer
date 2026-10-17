@@ -63,7 +63,7 @@ HTTPS reverse proxy and secure cookies before exposing it remotely.
 
 ## Native development
 
-Requirements: Go 1.26 or later, Node 20.19 or later, pnpm 10.34.7, PostgreSQL 17.
+Requirements: Go 1.26.9 or later, Node 20.19 or later, pnpm 10.34.7, PostgreSQL 17.
 
 ```sh
 cd web
