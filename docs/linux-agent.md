@@ -104,3 +104,6 @@ sudo sh scripts/uninstall-agent.sh
 This stops/disables the unit and removes the installed unit and binary. The
 system user, configuration and state remain available for reinstall or recovery.
 Remove them separately only if deliberately discarding that agent identity.
+
+The uninstall script resets failure state only when the unit is actually failed;
+an inactive or unloaded unit does not require that operation.

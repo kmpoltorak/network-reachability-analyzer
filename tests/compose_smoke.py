@@ -65,7 +65,7 @@ def main():
     assert incident["classification"] == "POSSIBLE_ENDPOINT_FAILURE"
     request("/incidents/" + incident["id"] + "/actions", "POST", {"action": "acknowledge", "note": "Compose smoke test"})
 
-    command = [args.engine, "compose", "--project-directory", str(root), "--env-file", str(root / ".env")]
+    command = [args.engine, "compose", "-f", str(root / "compose.yaml"), "--env-file", str(root / ".env")]
     subprocess.run(command + ["restart", "controller"], check=True, timeout=60)
     eventually("controller restart preserves endpoint state", lambda: request(path)["state"] == "DOWN")
     request("/agents/" + agents[0]["id"], "PUT", {"enabled": False})

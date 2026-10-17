@@ -63,8 +63,9 @@ HTTPS reverse proxy and secure cookies before exposing it remotely.
 
 ## Podman
 
-Install Podman and a Compose provider. Start the Podman machine on macOS/Windows.
-The provider must support profiles, health dependencies, build targets and volumes.
+Install Podman and podman-compose 1.6.0 (or a compatible Compose provider). Start
+the Podman machine on macOS/Windows. Older distribution providers may lack profile
+support. The provider must support profiles, health dependencies, build targets and volumes.
 
 ```sh
 python3 scripts/compose.py start --engine podman

@@ -52,7 +52,7 @@ def start(root, engine):
     for key in ("POSTGRES_PASSWORD", "NRA_ADMIN_PASSWORD"):
         if not values.get(key):
             raise RuntimeError(f"Set {key} in the private .env file")
-    command = [engine, "compose", "--project-directory", str(root), "--env-file", str(environment_file)]
+    command = [engine, "compose", "-f", str(root / "compose.yaml"), "--env-file", str(environment_file)]
     subprocess.run(command + ["up", "-d", "--build", "controller"], check=True, timeout=900)
     base = "http://127.0.0.1:" + os.environ.get("NRA_PORT", values.get("NRA_PORT", "8080"))
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))

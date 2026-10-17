@@ -78,7 +78,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Podman Compose provider
         if: matrix.engine == 'podman'
-        run: sudo apt-get update && sudo apt-get install -y podman podman-compose
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman pipx
+          pipx install podman-compose==1.6.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build and provision the complete deployment
         run: python3 scripts/compose.py start --engine ${{ matrix.engine }}
       - name: Exercise live container monitoring
