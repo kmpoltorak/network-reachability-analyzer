@@ -191,6 +191,21 @@ skip. No paid model calls or external notification accounts are used in tests.
 `make check` and CI run the pinned Go vulnerability scanner against the current
 Go vulnerability database; access to that database is required.
 
+Browser tests use Chromium against the embedded production frontend, a real
+controller and agent, local TCP listeners and a disposable PostgreSQL schema:
+
+```sh
+cd web
+corepack pnpm build
+corepack pnpm exec playwright install chromium
+corepack pnpm test:browser
+```
+
+Set `NRA_TEST_DATABASE_URL` first. The suite checks desktop and mobile viewports,
+endpoint checks and edits, incident actions, import validation, viewer controls,
+configured agent health and logout. Browser reports and failure traces stay
+Git-ignored; CI retains failure diagnostics as artifacts.
+
 CI also builds and exercises the complete Compose deployment. PostgreSQL tests
 create and drop isolated schemas. Real TCP tests use local listeners; controller
 load tests synthesize observations and make no probes to monitored targets.

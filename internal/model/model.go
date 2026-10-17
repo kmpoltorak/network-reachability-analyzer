@@ -147,6 +147,7 @@ type Agent struct {
 	Capacity     int               `json:"capacity"`
 	LastSeen     time.Time         `json:"last_seen"`
 	Enabled      bool              `json:"enabled"`
+	Online       bool              `json:"online"`
 	Workload     int               `json:"workload"`
 	LastError    string            `json:"last_error"`
 }

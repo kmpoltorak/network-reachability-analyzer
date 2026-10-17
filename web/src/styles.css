@@ -736,7 +736,10 @@ dd {
     padding: 8px 12px;
   }
   .account {
-    display: none;
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
   main {
     padding: 22px 14px;

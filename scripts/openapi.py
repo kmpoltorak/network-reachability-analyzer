@@ -30,7 +30,7 @@ models = {
     "Agent": schema({
         "id": text, "name": text, "region": text, "network": text, "labels": labels,
         "capacity": {"type": "integer", "minimum": 1, "maximum": 512}, "capabilities": strings,
-        "enabled": boolean, "last_seen": text, "workload": integer, "last_error": text,
+        "enabled": boolean, "online": boolean, "last_seen": text, "workload": integer, "last_error": text,
     }, ["name", "region", "capacity"]),
     "Import": schema({"format": {"type": "string", "enum": ["text", "csv", "yaml", "cartesian"]},
         "data": text, "hosts": text, "ports": text, "cartesian": boolean, "group_id": text, "policy_id": text}, ["format"]),

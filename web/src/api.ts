@@ -52,6 +52,7 @@ export interface Agent {
   labels: Record<string, string>;
   capabilities: string[];
   last_seen: string;
+  online: boolean;
   enabled: boolean;
   capacity: number;
   workload: number;

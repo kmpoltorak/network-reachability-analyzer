@@ -1,0 +1,111 @@
+package tests
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/kmpoltorak/network-reachability-analyzer/internal/agent"
+	"github.com/kmpoltorak/network-reachability-analyzer/internal/controller"
+	"github.com/kmpoltorak/network-reachability-analyzer/internal/model"
+	"github.com/kmpoltorak/network-reachability-analyzer/internal/storage"
+)
+
+func TestBrowserWorkflows(t *testing.T) {
+	if os.Getenv("NRA_BROWSER_TEST") != "1" {
+		t.Skip("run the explicit browser suite after building frontend assets")
+	}
+	if os.Getenv("NRA_TEST_DATABASE_URL") == "" {
+		t.Fatal("browser tests require an isolated NRA_TEST_DATABASE_URL")
+	}
+	store, server := fixture(t)
+	store.Config.AgentDeadSeconds = 15
+	policy := model.DefaultPolicy()
+	policy.IntervalSeconds, policy.TimeoutMS, policy.FreshnessSeconds = 2, 200, 30
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	if err := store.PutEntity(ctx, "policies", "default", policy); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.PutOperator(ctx, storage.Operator{ID: "browser-viewer", Username: "browser-viewer", Role: "viewer"}, "viewer-test-password"); err != nil {
+		t.Fatal(err)
+	}
+	staleToken, err := store.Provision(ctx, model.Agent{Name: "Stale fixture agent", Region: "east", Capacity: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, _, err := store.Register(ctx, staleToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Pool.Exec(ctx, "UPDATE agents SET last_seen = now() - interval '30 seconds' WHERE id = $1", stale.ID); err != nil {
+		t.Fatal(err)
+	}
+	token, err := store.Provision(ctx, model.Agent{Name: "Browser fixture agent", Region: "west", Capacity: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	client, err := agent.New(agent.Config{
+		Controller: server.URL, AllowHTTP: true, Concurrency: 4, BatchSize: 4,
+		PollSeconds: 1, StateFile: filepath.Join(t.TempDir(), "agent.json"),
+	}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = client.Register(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			connection.Close()
+		}
+	}()
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, closedPort, _ := net.SplitHostPort(closed.Addr().String())
+	closed.Close()
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		(&controller.Controller{Store: store, Log: log}).Run(ctx)
+	}()
+	agentFinished := make(chan error, 1)
+	go func() { agentFinished <- client.Run(ctx) }()
+	defer func() {
+		cancel()
+		<-finished
+		if err := <-agentFinished; err != nil {
+			t.Error(err)
+		}
+	}()
+	command := exec.CommandContext(ctx, "node", "node_modules/@playwright/test/cli.js", "test")
+	command.Dir = "../web"
+	command.Env = append(os.Environ(),
+		"NRA_BROWSER_URL="+server.URL, "NRA_BROWSER_TARGET_PORT="+port,
+		"NRA_BROWSER_CLOSED_PORT="+closedPort)
+	command.Stdout, command.Stderr = os.Stdout, os.Stderr
+	command.Cancel = func() error { return command.Process.Signal(os.Interrupt) }
+	command.WaitDelay = 5 * time.Second
+	if err := command.Run(); err != nil {
+		t.Fatalf("browser workflows failed: %v", err)
+	}
+}

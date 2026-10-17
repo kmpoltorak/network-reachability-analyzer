@@ -137,7 +137,7 @@ export function Agents({ admin }: { admin: boolean }) {
                     value={
                       !agent.enabled
                         ? "DISABLED"
-                        : Date.now() - Date.parse(agent.last_seen) < 90000
+                        : agent.online
                           ? "ONLINE"
                           : "OFFLINE"
                     }

@@ -368,3 +368,26 @@ func TestTargetEditRollsBackOnDuplicateAddress(t *testing.T) {
 		t.Fatalf("rolled-back edit expired an existing lease: %v", err)
 	}
 }
+
+func TestAgentHealthUsesControllerTimeout(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	a := registerAgent(t, s, "west", 1)
+	if _, err := s.Pool.Exec(ctx, "UPDATE agents SET last_seen = now() - interval '60 seconds' WHERE id = $1", a.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, timeout := range []int{30, 120} {
+		s.Config.AgentDeadSeconds = timeout
+		agents, _, err := s.Agents(ctx, 10, 0)
+		if err != nil || len(agents) != 1 || agents[0].Online != (timeout == 120) {
+			t.Fatalf("incorrect health for timeout %d: %+v, %v", timeout, agents, err)
+		}
+	}
+	if err := s.SetAgentEnabled(ctx, a.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	agents, _, err := s.Agents(ctx, 10, 0)
+	if err != nil || len(agents) != 1 || agents[0].Online {
+		t.Fatalf("disabled agent reported online: %+v, %v", agents, err)
+	}
+}
