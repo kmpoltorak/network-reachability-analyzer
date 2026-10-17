@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Exercise a real Compose deployment using only its private network targets."""
 
-import argparse
 import http.cookiejar
 import json
 from pathlib import Path
@@ -12,9 +11,6 @@ import urllib.request
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--engine", choices=["docker", "podman"], default="docker")
-    args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     values = dict(line.split("=", 1) for line in (root / ".env").read_text().splitlines() if line and not line.startswith("#"))
     base = "http://127.0.0.1:" + values.get("NRA_PORT", "8080")
@@ -65,7 +61,7 @@ def main():
     assert incident["classification"] == "POSSIBLE_ENDPOINT_FAILURE"
     request("/incidents/" + incident["id"] + "/actions", "POST", {"action": "acknowledge", "note": "Compose smoke test"})
 
-    command = [args.engine, "compose", "-f", str(root / "compose.yaml"), "--env-file", str(root / ".env")]
+    command = ["docker", "compose", "-f", str(root / "compose.yaml"), "--env-file", str(root / ".env")]
     subprocess.run(command + ["restart", "controller"], check=True, timeout=60)
     eventually("controller restart preserves endpoint state", lambda: request(path)["state"] == "DOWN")
     request("/agents/" + agents[0]["id"], "PUT", {"enabled": False})

@@ -85,9 +85,9 @@ working identity to rotate credentials.
 | PARTIAL | Compare per-agent observations and failure domains |
 | AI failure | Provider protocol, model, key, schema, input/daily budgets |
 | Notification failure | Delivery history, environment references, remote status, SMTP STARTTLS |
-| Compose failure | Running engine, provider support, .env permissions, container logs |
+| Compose failure | Running Docker daemon, Compose version, .env permissions, container logs |
 
-Container logs: `docker compose --profile agents logs`, or the Podman equivalent.
+Container logs: `docker compose --profile agents logs`.
 Logs are structured JSON on stdout. Metrics cover queue pressure, check outcomes,
 latency buckets, controller heap/goroutines, database connections, incidents, AI
 activity and delivery outcomes. Background-operation duration counters cover main

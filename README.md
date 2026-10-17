@@ -34,7 +34,7 @@ Details: [architecture](docs/architecture.md), [security](docs/security.md),
 
 ## Quick start: Docker Compose
 
-Requirements: Docker with Compose, Python 3 and a running container engine.
+Requirements: Docker with Compose, Python 3 and a running Docker daemon.
 
 ```sh
 git clone https://github.com/kmpoltorak/network-reachability-analyzer.git
@@ -60,19 +60,6 @@ Named volumes preserve data. `down --volumes` deletes it; use that only for a
 deliberate reset. Back up PostgreSQL and agent identity volumes. The default service
 binds to host loopback and uses HTTP on its private network. Configure a trusted
 HTTPS reverse proxy and secure cookies before exposing it remotely.
-
-## Podman
-
-Install Podman and podman-compose 1.6.0 (or a compatible Compose provider). Start
-the Podman machine on macOS/Windows. Older distribution providers may lack profile
-support. The provider must support profiles, health dependencies, build targets and volumes.
-
-```sh
-python3 scripts/compose.py start --engine podman
-podman compose --profile agents ps
-podman compose --profile agents logs -f controller
-podman compose --profile agents down
-```
 
 ## Native development
 
@@ -196,6 +183,8 @@ skip. No paid model calls or external notification accounts are used in tests.
 CI also builds and exercises the complete Compose deployment. PostgreSQL tests
 create and drop isolated schemas. Real TCP tests use local listeners; controller
 load tests synthesize observations and make no probes to monitored targets.
+CI also drops TCP SYN packets inside a private Linux network namespace to verify
+the actual connection deadline. No host firewall or external target is used.
 
 [Measured benchmarks](docs/benchmarks.md) cover 10k, 50k and 100k synthetic endpoints.
 They are not a real-network or agent capacity guarantee. More agents help only

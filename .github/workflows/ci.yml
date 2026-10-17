@@ -43,6 +43,15 @@ jobs:
         run: test -z "$(gofmt -l cmd internal tests web/embed.go)"
       - run: go vet ./...
       - run: go test -race -count=1 ./...
+      - name: TCP timeout inside an isolated network namespace
+        run: |
+          go test -c -o /tmp/nra-checker.test ./internal/checker
+          sudo unshare --net sh -eu -c '
+            ip link set lo up
+            ip address add 192.0.2.1/32 dev lo
+            iptables -A OUTPUT -d 192.0.2.1 -p tcp --dport 65000 -j DROP
+            NRA_TEST_TIMEOUT_ADDRESS=192.0.2.1:65000 /tmp/nra-checker.test -test.run TestTCPDeadlineInIsolatedNetwork
+          '
       - run: go build ./cmd/...
       - name: Bootstrap readiness and private configuration tests
         run: python3 -m unittest scripts.test_compose
@@ -68,31 +77,18 @@ jobs:
 
   containers:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [docker, podman]
-    env:
-      PODMAN_COMPOSE_PROVIDER: podman-compose
     steps:
       - uses: actions/checkout@v4
-      - name: Install Podman Compose provider
-        if: matrix.engine == 'podman'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y podman pipx
-          pipx install podman-compose==1.6.0
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build and provision the complete deployment
-        run: python3 scripts/compose.py start --engine ${{ matrix.engine }}
+        run: python3 scripts/compose.py start
       - name: Exercise live container monitoring
-        run: python3 tests/compose_smoke.py --engine ${{ matrix.engine }}
+        run: python3 tests/compose_smoke.py
       - name: Container diagnostics
         if: failure()
-        run: ${{ matrix.engine }} compose --profile agents logs --no-color --tail=100
+        run: docker compose --profile agents logs --no-color --tail=100
       - name: Stop test deployment
         if: always()
         run: |
           if [ -f .env ]; then
-            ${{ matrix.engine }} compose --profile agents down --volumes
+            docker compose --profile agents down --volumes
           fi

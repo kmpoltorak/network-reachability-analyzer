@@ -37,7 +37,7 @@ def wait_ready(opener, base, attempts=90, delay=1):
     raise RuntimeError("Controller did not become ready within the retry budget")
 
 
-def start(root, engine):
+def start(root):
     environment_file = root / ".env"
     if not environment_file.exists():
         descriptor = os.open(environment_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -52,7 +52,7 @@ def start(root, engine):
     for key in ("POSTGRES_PASSWORD", "NRA_ADMIN_PASSWORD"):
         if not values.get(key):
             raise RuntimeError(f"Set {key} in the private .env file")
-    command = [engine, "compose", "-f", str(root / "compose.yaml"), "--env-file", str(environment_file)]
+    command = ["docker", "compose", "-f", str(root / "compose.yaml"), "--env-file", str(environment_file)]
     subprocess.run(command + ["up", "-d", "--build", "controller"], check=True, timeout=900)
     base = "http://127.0.0.1:" + os.environ.get("NRA_PORT", values.get("NRA_PORT", "8080"))
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -90,10 +90,9 @@ def start(root, engine):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["start"])
-    parser.add_argument("--engine", choices=["docker", "podman"], default="docker")
-    arguments = parser.parse_args()
+    parser.parse_args()
     try:
-        start(Path(__file__).resolve().parents[1], arguments.engine)
+        start(Path(__file__).resolve().parents[1])
     except (OSError, RuntimeError, subprocess.SubprocessError, urllib.error.URLError) as error:
         # URLs, credentials and response bodies are deliberately not included.
         raise SystemExit(f"Compose setup failed ({type(error).__name__}). Check container logs and private configuration.")
