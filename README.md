@@ -111,6 +111,24 @@ state file holds identity, credential and pending results. Preserve it across
 restarts. Rotation revokes the old credential immediately: stop the service,
 replace `token` in that private file and restart. Agents cannot manage inventory.
 
+### Linux service installation
+
+Build a Linux binary, then install the provided systemd service on the agent host:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/nra-agent-linux-amd64 ./cmd/agent
+sudo sh scripts/install-agent.sh ./bin/nra-agent-linux-amd64 --no-start
+sudoedit /etc/nra-agent/agent.yaml
+sudoedit /etc/nra-agent/agent.env
+sudo systemctl start nra-agent
+sudo journalctl -u nra-agent -f
+```
+
+Configure the HTTPS controller URL and a one-use provisioning token before the
+first start. The installer creates a dedicated system user and enables autostart.
+For ARM64 builds, updates, credential rotation, permissions and uninstall, see
+[the Linux service guide](docs/linux-agent.md).
+
 ## Endpoints and monitoring modes
 
 The default policy is sharded: one agent, 10-minute interval, 5-second overall

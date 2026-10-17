@@ -38,7 +38,7 @@ def main():
                 result = check()
                 if result:
                     return result
-            except (urllib.error.URLError, TimeoutError):
+            except (urllib.error.URLError, TimeoutError, OSError):
                 pass
             time.sleep(1)
         raise AssertionError("Timed out: " + description)

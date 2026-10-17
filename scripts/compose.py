@@ -24,6 +24,19 @@ def read_environment(path):
     return values
 
 
+def wait_ready(opener, base, attempts=90, delay=1):
+    # Published container ports may reset before the application has bound its
+    # listener. Treat that short startup window like a refused connection.
+    for _ in range(attempts):
+        try:
+            with opener.open(base + "/readyz", timeout=3) as response:
+                if response.status == 200:
+                    return
+        except (urllib.error.URLError, TimeoutError, OSError):
+            time.sleep(delay)
+    raise RuntimeError("Controller did not become ready within the retry budget")
+
+
 def start(root, engine):
     environment_file = root / ".env"
     if not environment_file.exists():
@@ -43,15 +56,7 @@ def start(root, engine):
     subprocess.run(command + ["up", "-d", "--build", "controller"], check=True, timeout=900)
     base = "http://127.0.0.1:" + os.environ.get("NRA_PORT", values.get("NRA_PORT", "8080"))
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    for _ in range(90):
-        try:
-            with opener.open(base + "/readyz", timeout=3) as response:
-                if response.status == 200:
-                    break
-        except (urllib.error.URLError, TimeoutError):
-            time.sleep(1)
-    else:
-        raise RuntimeError("Controller did not become ready within 90 attempts")
+    wait_ready(opener, base)
 
     def request(path, body, csrf=""):
         data = json.dumps(body).encode()

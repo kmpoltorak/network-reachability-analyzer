@@ -44,6 +44,8 @@ jobs:
       - run: go vet ./...
       - run: go test -race -count=1 ./...
       - run: go build ./cmd/...
+      - name: Bootstrap readiness and private configuration tests
+        run: python3 -m unittest scripts.test_compose
       - name: Synthetic scheduling and ingestion without network probes
         run: |
           go run ./cmd/loadgen -endpoints 100 -replicas 3 > /tmp/synthetic-report.json
@@ -56,6 +58,9 @@ jobs:
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/nra-agent-linux-amd64 ./cmd/agent
           CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o bin/nra-agent-linux-arm64 ./cmd/agent
+          go build -trimpath -o bin/controller ./cmd/controller
+      - name: Native systemd service lifecycle
+        run: python3 -m tests.systemd_smoke
       - uses: actions/upload-artifact@v4
         with:
           name: linux-agents
@@ -63,18 +68,27 @@ jobs:
 
   containers:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [docker, podman]
+    env:
+      PODMAN_COMPOSE_PROVIDER: podman-compose
     steps:
       - uses: actions/checkout@v4
+      - name: Install Podman Compose provider
+        if: matrix.engine == 'podman'
+        run: sudo apt-get update && sudo apt-get install -y podman podman-compose
       - name: Build and provision the complete deployment
-        run: python3 scripts/compose.py start
+        run: python3 scripts/compose.py start --engine ${{ matrix.engine }}
       - name: Exercise live container monitoring
-        run: python3 tests/compose_smoke.py
+        run: python3 tests/compose_smoke.py --engine ${{ matrix.engine }}
       - name: Container diagnostics
         if: failure()
-        run: docker compose --profile agents logs --no-color --tail=100
+        run: ${{ matrix.engine }} compose --profile agents logs --no-color --tail=100
       - name: Stop test deployment
         if: always()
         run: |
           if [ -f .env ]; then
-            docker compose --profile agents down --volumes
+            ${{ matrix.engine }} compose --profile agents down --volumes
           fi
