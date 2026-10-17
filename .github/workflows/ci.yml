@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/**, fix/**, ci/**, chore/**]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nra_test
+          POSTGRES_PASSWORD: isolated-ci-test-password
+          POSTGRES_DB: nra_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nra_test -d nra_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NRA_TEST_DATABASE_URL: postgres://nra_test:isolated-ci-test-password@127.0.0.1:5432/nra_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global pnpm@10.34.7
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: pnpm format:check && pnpm test && pnpm build
+        working-directory: web
+      - name: Go formatting
+        run: test -z "$(gofmt -l cmd internal tests web/embed.go)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build ./cmd/...
+      - name: Linux agent binaries
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/nra-agent-linux-amd64 ./cmd/agent
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o bin/nra-agent-linux-arm64 ./cmd/agent
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-agents
+          path: bin/nra-agent-linux-*

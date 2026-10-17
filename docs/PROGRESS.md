@@ -37,6 +37,10 @@ Outbound notification/analysis destinations require administrator configuration.
 - `go test -race ./...` passes with the test PostgreSQL database.
 - React component/API tests pass (2 tests); TypeScript and Vite build pass.
 - pnpm was used after npm 10 and 11 both failed inside their dependency resolver.
+- Sabotage check: removed healthy-agent filtering from aggregation; the `offline`
+  subtest of `TestAggregateMissingStaleAndConflictingEvidence` failed with DOWN
+  instead of UNKNOWN. Restored the filter afterward.
+- Initial Ponytail Review: removed the unused `clean` Makefile declaration.
 
 ## Work remaining
 
