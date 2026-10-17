@@ -6,7 +6,6 @@ agents, PostgreSQL, and an embedded React interface.
 Implementation is in progress. The controller, agents and React frontend build.
 PostgreSQL/HTTP integration tests exercise monitoring, authentication, quorum,
 lease fencing, incident creation, notification deduplication and AI failure handling.
-See [docs/PROGRESS.md](docs/PROGRESS.md) for outstanding work and verification.
 `prompt.md` is the requested specification, not a list of implemented features.
 
 ## Current development setup
