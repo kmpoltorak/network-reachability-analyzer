@@ -44,6 +44,14 @@ jobs:
       - run: go vet ./...
       - run: go test -race -count=1 ./...
       - run: go build ./cmd/...
+      - name: Synthetic scheduling and ingestion without network probes
+        run: |
+          go run ./cmd/loadgen -endpoints 100 -replicas 3 > /tmp/synthetic-report.json
+          python3 -c 'import json; r=json.load(open("/tmp/synthetic-report.json")); assert r["results"] == 300 and r["database_observations"] == 300'
+      - name: OpenAPI is reproducible
+        run: |
+          python3 scripts/openapi.py
+          git diff --exit-code docs/openapi.json
       - name: Linux agent binaries
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/nra-agent-linux-amd64 ./cmd/agent
@@ -52,3 +60,21 @@ jobs:
         with:
           name: linux-agents
           path: bin/nra-agent-linux-*
+
+  containers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and provision the complete deployment
+        run: python3 scripts/compose.py start
+      - name: Exercise live container monitoring
+        run: python3 tests/compose_smoke.py
+      - name: Container diagnostics
+        if: failure()
+        run: docker compose --profile agents logs --no-color --tail=100
+      - name: Stop test deployment
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose --profile agents down --volumes
+          fi

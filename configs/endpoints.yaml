@@ -1,0 +1,7 @@
+endpoints:
+  - name: Example HTTPS
+    host: example.com
+    port: 443
+  - name: Documentation address
+    host: 192.0.2.1
+    port: 443

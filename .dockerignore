@@ -1,0 +1,9 @@
+.git
+.env
+.local-notes
+docs/PROGRESS.md
+bin
+web/node_modules
+web/dist
+docs/benchmarks
+agent-state.json

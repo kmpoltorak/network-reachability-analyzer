@@ -1,0 +1,31 @@
+listen: 127.0.0.1:8080
+secure_cookies: true
+# Configure TLS here or put the controller behind a trusted HTTPS reverse proxy.
+tls_cert: ''
+tls_key: ''
+batch_size: 100
+agent_dead_seconds: 90
+lease_seconds: 120
+max_pending: 10000
+raw_retention_hours: 0
+history_days: 30
+correlation_seconds: 1800
+failure_threshold: 1
+shared_threshold: 3
+llm:
+  enabled: false
+  provider: compatible
+  base_url: https://api.openai.com/v1
+  model: ''
+  timeout_seconds: 30
+  concurrency: 2
+  input_tokens: 4096
+  output_tokens: 1024
+  retries: 2
+  cooldown_seconds: 300
+  daily_requests: 100
+  daily_tokens: 500000
+  daily_cost: 0
+  cost_per_million_input: 0
+  cost_per_million_output: 0
+  redact: true

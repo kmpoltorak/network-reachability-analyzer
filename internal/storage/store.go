@@ -49,7 +49,11 @@ func Open(ctx context.Context, c config.Config) (*Store, error) {
 	}
 	return s, nil
 }
-func (s *Store) Close() { s.Pool.Close() }
+
+func (s *Store) Close() {
+	s.Pool.Close()
+}
+
 func (s *Store) migrate(ctx context.Context) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -59,7 +63,12 @@ func (s *Store) migrate(ctx context.Context) error {
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(72419201)"); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS schema_migrations(version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"); err != nil {
+	_, err = tx.Exec(ctx, `
+		CREATE TABLE IF NOT EXISTS schema_migrations(
+			version text PRIMARY KEY,
+			applied_at timestamptz NOT NULL DEFAULT now()
+		)`)
+	if err != nil {
 		return err
 	}
 	var exists bool
@@ -77,6 +86,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	return tx.Commit(ctx)
 }
+
 func JSON(v any) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -84,8 +94,16 @@ func JSON(v any) []byte {
 	}
 	return b
 }
-func Hash(v string) string { h := sha256.Sum256([]byte(v)); return hex.EncodeToString(h[:]) }
-func Secret() string       { return model.ID() + model.ID() }
+
+func Hash(v string) string {
+	hash := sha256.Sum256([]byte(v))
+	return hex.EncodeToString(hash[:])
+}
+
+func Secret() string {
+	return model.ID() + model.ID()
+}
+
 func (s *Store) Bootstrap(ctx context.Context) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(s.Config.AdminPassword), 12)
 	if err != nil {
@@ -96,7 +114,11 @@ func (s *Store) Bootstrap(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, "INSERT INTO operators(id,username,password_hash,role) VALUES($1,$2,$3,'admin') ON CONFLICT(username) DO NOTHING", model.ID(), s.Config.AdminUser, string(hash)); err != nil {
+	_, err = tx.Exec(ctx, `
+		INSERT INTO operators(id, username, password_hash, role)
+		VALUES ($1, $2, $3, 'admin') ON CONFLICT(username) DO NOTHING`,
+		model.ID(), s.Config.AdminUser, string(hash))
+	if err != nil {
 		return err
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO policies(id,config) VALUES('default',$1) ON CONFLICT(id) DO NOTHING", JSON(model.DefaultPolicy())); err != nil {
@@ -104,8 +126,12 @@ func (s *Store) Bootstrap(ctx context.Context) error {
 	}
 	return tx.Commit(ctx)
 }
+
 func (s *Store) Count(ctx context.Context, name string, n int64) {
-	_, _ = s.Pool.Exec(ctx, "INSERT INTO system_stats(name,value) VALUES($1,$2) ON CONFLICT(name) DO UPDATE SET value=system_stats.value+excluded.value", name, n)
+	// Telemetry is best effort; a metric write must not interrupt monitoring.
+	_, _ = s.Pool.Exec(ctx, `
+		INSERT INTO system_stats(name, value) VALUES ($1, $2)
+		ON CONFLICT(name) DO UPDATE SET value = system_stats.value + excluded.value`, name, n)
 }
 
 type Entity struct {
@@ -138,6 +164,7 @@ func (s *Store) Entities(ctx context.Context, table string, limit, offset int) (
 	}
 	return out, count, rows.Err()
 }
+
 func (s *Store) PutEntity(ctx context.Context, table, id string, cfg any) error {
 	if !tables[table] {
 		return errors.New("invalid entity")
@@ -145,6 +172,7 @@ func (s *Store) PutEntity(ctx context.Context, table, id string, cfg any) error 
 	_, err := s.Pool.Exec(ctx, "INSERT INTO "+table+"(id,config) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET config=excluded.config", id, JSON(cfg))
 	return err
 }
+
 func (s *Store) DeleteEntity(ctx context.Context, table, id string) error {
 	if !tables[table] {
 		return errors.New("invalid entity")
@@ -158,6 +186,7 @@ func (s *Store) DeleteEntity(ctx context.Context, table, id string) error {
 	}
 	return err
 }
+
 func (s *Store) Policy(ctx context.Context, id string) (model.Policy, error) {
 	var p model.Policy
 	err := s.Pool.QueryRow(ctx, "SELECT config FROM policies WHERE id=$1", id).Scan(&p)
@@ -180,21 +209,35 @@ func (s *Store) PutEndpoints(ctx context.Context, es []model.Endpoint) error {
 		if err = e.Validate(); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO endpoints(id,host,port,group_id,policy_id,config,enabled) VALUES($1,$2,$3,NULLIF($4,''),$5,$6,$7)
-		ON CONFLICT(id) DO UPDATE SET host=excluded.host,port=excluded.port,group_id=excluded.group_id,policy_id=excluded.policy_id,config=excluded.config,enabled=excluded.enabled`, e.ID, e.Host, e.Port, e.GroupID, e.PolicyID, JSON(e), e.Enabled)
+		_, err = tx.Exec(ctx, `
+			INSERT INTO endpoints(id, host, port, group_id, policy_id, config, enabled)
+			VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6, $7)
+			ON CONFLICT(id) DO UPDATE SET
+				host = excluded.host, port = excluded.port, group_id = excluded.group_id,
+				policy_id = excluded.policy_id, config = excluded.config, enabled = excluded.enabled`,
+			e.ID, e.Host, e.Port, e.GroupID, e.PolicyID, JSON(e), e.Enabled)
 		if err != nil {
 			return err
 		}
 	}
 	return tx.Commit(ctx)
 }
+
 func (s *Store) Endpoint(ctx context.Context, id string) (model.Endpoint, error) {
 	var e model.Endpoint
-	err := s.Pool.QueryRow(ctx, `SELECT e.config,COALESCE(s.state,'UNKNOWN'),COALESCE(s.reason,'no observations'),COALESCE(s.updated_at,e.next_due) FROM endpoints e LEFT JOIN endpoint_state s ON s.endpoint_id=e.id WHERE e.id=$1`, id).Scan(&e, &e.State, &e.Reason, &e.UpdatedAt)
+	err := s.Pool.QueryRow(ctx, `
+		SELECT e.config, COALESCE(s.state, 'UNKNOWN'),
+		       COALESCE(s.reason, 'no observations'), COALESCE(s.updated_at, e.next_due)
+		FROM endpoints e LEFT JOIN endpoint_state s ON s.endpoint_id = e.id
+		WHERE e.id = $1`, id).Scan(&e, &e.State, &e.Reason, &e.UpdatedAt)
 	return e, err
 }
+
 func (s *Store) Endpoints(ctx context.Context, search, state, group, sort string, desc bool, limit, offset int) ([]model.Endpoint, int, error) {
-	where := ` WHERE ($1='' OR e.host ILIKE '%'||$1||'%' OR e.config->>'name' ILIKE '%'||$1||'%') AND ($2='' OR COALESCE(s.state,'UNKNOWN')=$2) AND ($3='' OR e.group_id=$3)`
+	where := `
+		WHERE ($1 = '' OR e.host ILIKE '%' || $1 || '%' OR e.config->>'name' ILIKE '%' || $1 || '%')
+		AND ($2 = '' OR COALESCE(s.state, 'UNKNOWN') = $2)
+		AND ($3 = '' OR e.group_id = $3)`
 	var total int
 	err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM endpoints e LEFT JOIN endpoint_state s ON s.endpoint_id=e.id`+where, search, state, group).Scan(&total)
 	if err != nil {
@@ -207,7 +250,12 @@ func (s *Store) Endpoints(ctx context.Context, search, state, group, sort string
 	if desc {
 		order += " DESC"
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT e.config,COALESCE(s.state,'UNKNOWN'),COALESCE(s.reason,'no observations'),COALESCE(s.updated_at,e.next_due) FROM endpoints e LEFT JOIN endpoint_state s ON s.endpoint_id=e.id`+where+` ORDER BY `+order+`,e.id LIMIT $4 OFFSET $5`, search, state, group, limit, offset)
+	query := `
+		SELECT e.config, COALESCE(s.state, 'UNKNOWN'),
+		       COALESCE(s.reason, 'no observations'), COALESCE(s.updated_at, e.next_due)
+		FROM endpoints e LEFT JOIN endpoint_state s ON s.endpoint_id = e.id` + where +
+		` ORDER BY ` + order + `, e.id LIMIT $4 OFFSET $5`
+	rows, err := s.Pool.Query(ctx, query, search, state, group, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -222,8 +270,13 @@ func (s *Store) Endpoints(ctx context.Context, search, state, group, sort string
 	}
 	return out, total, rows.Err()
 }
+
 func (s *Store) Observations(ctx context.Context, id string) ([]model.Observation, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT r.result,a.config->>'region',a.config->>'network',a.enabled AND a.last_seen>now()-make_interval(secs=>$2),r.received_at FROM latest_results r JOIN agents a ON a.id=r.agent_id WHERE r.endpoint_id=$1 ORDER BY r.scheduled_at DESC LIMIT 512`, id, s.Config.AgentDeadSeconds)
+	rows, err := s.Pool.Query(ctx, `
+		SELECT r.result, a.config->>'region', a.config->>'network',
+		       a.enabled AND a.last_seen > now() - make_interval(secs => $2), r.received_at
+		FROM latest_results r JOIN agents a ON a.id = r.agent_id
+		WHERE r.endpoint_id = $1 ORDER BY r.scheduled_at DESC LIMIT 512`, id, s.Config.AgentDeadSeconds)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +293,9 @@ func (s *Store) Observations(ctx context.Context, id string) ([]model.Observatio
 }
 
 func (s *Store) History(ctx context.Context, id string, limit, offset int) ([]map[string]any, error) {
-	rows, err := s.Pool.Query(ctx, "SELECT id,previous,state,reason,at FROM transitions WHERE endpoint_id=$1 ORDER BY at DESC LIMIT $2 OFFSET $3", id, limit, offset)
+	rows, err := s.Pool.Query(ctx, `
+		SELECT id, previous, state, reason, at FROM transitions
+		WHERE endpoint_id = $1 ORDER BY at DESC LIMIT $2 OFFSET $3`, id, limit, offset)
 	if err != nil {
 		return nil, err
 	}

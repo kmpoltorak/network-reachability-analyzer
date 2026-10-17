@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"strconv"
@@ -212,10 +213,10 @@ func (c Config) Validate() error {
 	if c.AgentDeadSeconds < 15 || c.AgentDeadSeconds > 3600 || c.LeaseSeconds < 65 || c.LeaseSeconds > 600 {
 		return errors.New("agent health timeout must be 15..3600s; lease must be 65..600s")
 	}
-	if c.HistoryDays < 1 || c.RawRetentionHours < 0 || c.RawRetentionHours > 8760 {
+	if c.HistoryDays < 1 || c.HistoryDays > 3650 || c.RawRetentionHours < 0 || c.RawRetentionHours > 8760 {
 		return errors.New("invalid retention limits")
 	}
-	if c.CorrelationSeconds < 60 || c.FailureThreshold < 1 || c.SharedThreshold < 2 {
+	if c.CorrelationSeconds < 60 || c.CorrelationSeconds > 2592000 || c.FailureThreshold < 1 || c.SharedThreshold < 2 {
 		return errors.New("invalid correlation window or thresholds")
 	}
 	if c.LLM.Enabled {
@@ -238,8 +239,10 @@ func (c Config) Validate() error {
 		if l.DailyRequests < 1 || l.DailyTokens < l.OutputTokens {
 			return errors.New("invalid LLM daily usage limits")
 		}
-		if l.DailyCost < 0 || l.CostPerMillionInput < 0 || l.CostPerMillionOutput < 0 {
-			return errors.New("LLM estimated costs cannot be negative")
+		for _, cost := range []float64{l.DailyCost, l.CostPerMillionInput, l.CostPerMillionOutput} {
+			if cost < 0 || math.IsNaN(cost) || math.IsInf(cost, 0) {
+				return errors.New("LLM estimated costs must be finite and nonnegative")
+			}
 		}
 	}
 	return nil

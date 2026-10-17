@@ -1,0 +1,20 @@
+{
+  "endpoints": 10000,
+  "replicas": 3,
+  "results": 30000,
+  "inventory_seconds": 1.216521852,
+  "engine_seconds": 23.799828151,
+  "synthetic_results_per_second": 1260.5133032752376,
+  "schedule_p95_ms": 311.665553,
+  "ingest_p95_ms": 46.731339,
+  "mean_scheduling_delay_ms": 6111.795172199988,
+  "aggregation_sample": 1000,
+  "aggregation_seconds": 1.165231774,
+  "restart_seconds": 0.006445256,
+  "lease_recovery_seconds": 0.367436578,
+  "heap_bytes": 1876800,
+  "heap_total_allocated_bytes": 341082256,
+  "database_assignments": 30000,
+  "database_observations": 30000,
+  "environment": "go1.27.2 darwin/amd64"
+}

@@ -1,0 +1,7 @@
+# This HTTP hop is confined to the private Compose network.
+controller: http://controller:8080
+allow_http: true
+state_file: /var/lib/nra/agent-state.json
+concurrency: 32
+batch_size: 32
+poll_seconds: 2
