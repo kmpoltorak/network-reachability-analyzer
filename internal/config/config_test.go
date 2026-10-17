@@ -1,0 +1,40 @@
+package config
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestConfigurationValidationAndSecretExclusion(t *testing.T) {
+	t.Setenv("NRA_DATABASE_URL", "postgres://example.com/test")
+	t.Setenv("NRA_ADMIN_PASSWORD", "test-bootstrap-password")
+	t.Setenv("NRA_LLM_API_KEY", "not-for-the-browser")
+	t.Setenv("NRA_BATCH_SIZE", "250")
+	c, err := Load("")
+	if err != nil || c.BatchSize != 250 {
+		t.Fatalf("environment overrides: %+v, %v", c, err)
+	}
+	encoded, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{c.DatabaseURL, c.AdminPassword, c.LLM.APIKey} {
+		if strings.Contains(string(encoded), secret) {
+			t.Fatal("secret included in public settings")
+		}
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err = os.WriteFile(path, []byte("unknown_setting: true\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Load(path); err == nil {
+		t.Fatal("unknown configuration accepted")
+	}
+	t.Setenv("NRA_BATCH_SIZE", "0")
+	if _, err = Load(""); err == nil {
+		t.Fatal("unbounded/zero batch configuration accepted")
+	}
+}
