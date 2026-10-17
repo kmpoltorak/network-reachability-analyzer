@@ -83,3 +83,30 @@ func TestOutputValidationAndEvidenceRedaction(t *testing.T) {
 		}
 	}
 }
+
+func TestContextRedactionAndHistoricalCitations(t *testing.T) {
+	evidence := Evidence{
+		Observations:        []Observation{{ID: "observation-1", Endpoint: "192.0.2.1", Agent: "private-agent", Region: "private.example.net"}},
+		EarlierObservations: []Observation{{ID: "earlier-observation-1", Endpoint: "192.0.2.1", Agent: "private-agent", Region: "private.example.net"}},
+		Transitions:         []Transition{{Endpoint: "192.0.2.1", Previous: "UP", State: "DOWN"}},
+	}
+	Redact(&evidence)
+	if evidence.Observations[0].Endpoint != evidence.EarlierObservations[0].Endpoint ||
+		evidence.Observations[0].Endpoint != evidence.Transitions[0].Endpoint ||
+		evidence.Observations[0].Agent != evidence.EarlierObservations[0].Agent {
+		t.Fatal("context aliases do not identify the same source consistently")
+	}
+	data, _ := json.Marshal(evidence)
+	for _, sensitive := range []string{"192.0.2.1", "private-agent", "private.example.net"} {
+		if strings.Contains(string(data), sensitive) {
+			t.Fatalf("context leaked %s", sensitive)
+		}
+	}
+	output := strings.ReplaceAll(validOutput, "observation-1", "earlier-observation-1")
+	if _, err := ParseOutput(output, evidence); err != nil {
+		t.Fatalf("recorded earlier observation cannot be cited: %v", err)
+	}
+	if _, err := ParseOutput(strings.ReplaceAll(output, "earlier-observation-1", "invented-history"), evidence); err == nil {
+		t.Fatal("invented historical observation accepted")
+	}
+}

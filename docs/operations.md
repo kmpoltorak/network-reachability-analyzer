@@ -34,6 +34,20 @@ and the failure appears in analysis history. Material incident changes are debou
 and respect cooldown. Unchanged unresolved significant incidents are reconsidered
 after at least an hour. Manual reanalysis also respects cooldown.
 
+Each queued analysis snapshots its evidence and the configured correlation time
+window. Context contains up to 32 current observations, 16 earlier observations
+from the last four incident evidence snapshots, 32 status transitions and five
+related incidents. Earlier measurements include their timestamps and latency;
+they are sparse incident snapshots, not continuous endpoint latency history.
+
+Related history matches endpoint IDs, the same agent for an agent-only incident,
+or the same nonempty network/region pair, within configured history retention.
+It includes classification, severity, state, timestamps and affected counts.
+Titles, operator notes and raw diagnostics are omitted. Missing-observation counts
+describe the latest stored aggregates for at most 32 representative endpoints,
+not the entire inventory. Redaction aliases are consistent across all observation
+and transition sources. Model citations must reference supplied observations.
+
 ## Notifications
 
 Create a destination, then reference its ID in a rule:

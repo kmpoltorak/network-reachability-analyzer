@@ -75,23 +75,8 @@ func (s *Store) QueueAnalysis(ctx context.Context, incidentID string, manual boo
 	if pending >= 100 {
 		return "", ErrAnalysisCooldown
 	}
-	evidence := analysis.BuildEvidence(incident.Classification, incident.Severity, incident.Evidence, s.Config.LLM.Redact)
-	rows, err := tx.Query(ctx, `
-		SELECT classification FROM incidents
-		WHERE id != $1 AND classification = $2 ORDER BY updated_at DESC LIMIT 5`, incidentID, incident.Classification)
+	evidence, err := s.analysisEvidence(ctx, tx, incident)
 	if err != nil {
-		return "", err
-	}
-	for rows.Next() {
-		var classification string
-		if err = rows.Scan(&classification); err != nil {
-			rows.Close()
-			return "", err
-		}
-		evidence.HistoricalClassifications = append(evidence.HistoricalClassifications, classification)
-	}
-	rows.Close()
-	if err = rows.Err(); err != nil {
 		return "", err
 	}
 	id = model.ID()

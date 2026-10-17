@@ -26,13 +26,36 @@ type Observation struct {
 }
 
 type Evidence struct {
-	Classification            string        `json:"classification"`
-	Severity                  string        `json:"severity"`
-	EndpointCount             int           `json:"endpoint_count"`
-	Facts                     []string      `json:"facts"`
-	Contradictions            []string      `json:"contradictions"`
-	Observations              []Observation `json:"observations"`
-	HistoricalClassifications []string      `json:"historical_classifications"`
+	Classification            string               `json:"classification"`
+	Severity                  string               `json:"severity"`
+	EndpointCount             int                  `json:"endpoint_count"`
+	Facts                     []string             `json:"facts"`
+	Contradictions            []string             `json:"contradictions"`
+	Observations              []Observation        `json:"observations"`
+	HistoricalClassifications []string             `json:"historical_classifications"`
+	WindowStart               time.Time            `json:"window_start"`
+	WindowEnd                 time.Time            `json:"window_end"`
+	ContextEndpoints          int                  `json:"context_endpoints"`
+	MissingObservations       int                  `json:"missing_observations"`
+	EarlierObservations       []Observation        `json:"earlier_observations"`
+	Transitions               []Transition         `json:"transitions"`
+	History                   []HistoricalIncident `json:"history"`
+}
+
+type Transition struct {
+	Endpoint string    `json:"endpoint"`
+	Previous string    `json:"previous"`
+	State    string    `json:"state"`
+	At       time.Time `json:"at"`
+}
+
+type HistoricalIncident struct {
+	Classification string     `json:"classification"`
+	Severity       string     `json:"severity"`
+	Status         string     `json:"status"`
+	EndpointCount  int        `json:"endpoint_count"`
+	OpenedAt       time.Time  `json:"opened_at"`
+	ResolvedAt     *time.Time `json:"resolved_at"`
 }
 
 // Evidence uses an allowlist rather than trying to remove secrets from an
@@ -44,13 +67,6 @@ func BuildEvidence(classification, severity string, e correlation.Evidence, reda
 		Contradictions: e.Contradictions, Observations: []Observation{},
 		HistoricalClassifications: []string{},
 	}
-	endpoints, agents, regions := map[string]string{}, map[string]string{}, map[string]string{}
-	alias := func(values map[string]string, value, prefix string) string {
-		if values[value] == "" {
-			values[value] = fmt.Sprintf("%s-%d", prefix, len(values)+1)
-		}
-		return values[value]
-	}
 	for i, observation := range e.Observations {
 		if i >= 32 {
 			break
@@ -61,14 +77,35 @@ func BuildEvidence(classification, severity string, e correlation.Evidence, reda
 			Class: observation.Class, LatencyMS: observation.LatencyMS,
 			ScheduledAt: observation.ScheduledAt,
 		}
-		if redact {
+		result.Observations = append(result.Observations, o)
+	}
+	if redact {
+		Redact(&result)
+	}
+	return result
+}
+
+// Apply aliases after collecting context so the same identity has the same
+// alias in current measurements, earlier measurements and transitions.
+func Redact(e *Evidence) {
+	endpoints, agents, regions := map[string]string{}, map[string]string{}, map[string]string{}
+	alias := func(values map[string]string, value, prefix string) string {
+		if values[value] == "" {
+			values[value] = fmt.Sprintf("%s-%d", prefix, len(values)+1)
+		}
+		return values[value]
+	}
+	for _, observations := range [][]Observation{e.Observations, e.EarlierObservations} {
+		for i := range observations {
+			o := &observations[i]
 			o.Endpoint = alias(endpoints, o.Endpoint, "endpoint")
 			o.Agent = alias(agents, o.Agent, "agent")
 			o.Region = alias(regions, o.Region, "region")
 		}
-		result.Observations = append(result.Observations, o)
 	}
-	return result
+	for i := range e.Transitions {
+		e.Transitions[i].Endpoint = alias(endpoints, e.Transitions[i].Endpoint, "endpoint")
+	}
 }
 
 type Hypothesis struct {
@@ -110,6 +147,9 @@ func ParseOutput(raw string, evidence Evidence) (Output, error) {
 	}
 	validEvidence := map[string]bool{}
 	for _, observation := range evidence.Observations {
+		validEvidence[observation.ID] = true
+	}
+	for _, observation := range evidence.EarlierObservations {
 		validEvidence[observation.ID] = true
 	}
 	for _, hypothesis := range output.Hypotheses {
