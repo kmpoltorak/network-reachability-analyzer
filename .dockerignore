@@ -8,3 +8,11 @@ web/dist
 docs/benchmarks
 runtime-results
 agent-state.json
+**/test-results
+**/playwright-report
+**/coverage
+**/__pycache__
+**/*.pyc
+**/*.tsbuildinfo
+**/*.log
+.pnpm-store

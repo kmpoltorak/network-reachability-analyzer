@@ -34,6 +34,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [],
@@ -233,6 +236,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -350,6 +356,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -569,6 +578,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -685,6 +697,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -803,6 +818,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -995,6 +1013,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -1052,6 +1073,12 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
+          },
+          "422": {
+            "description": "Import preview contains validation errors; nothing was applied"
           },
           "201": {
             "description": "Created"
@@ -1166,6 +1193,9 @@
           "500": {
             "description": "Operation failed; details are not exposed"
           },
+          "415": {
+            "description": "Content-Type must be application/json"
+          },
           "201": {
             "description": "Created"
           }
@@ -1225,6 +1255,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -1410,6 +1443,9 @@
           "500": {
             "description": "Operation failed; details are not exposed"
           },
+          "415": {
+            "description": "Content-Type must be application/json"
+          },
           "201": {
             "description": "Created"
           }
@@ -1467,6 +1503,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [],
@@ -1522,6 +1561,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [],
@@ -1577,6 +1619,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [],
@@ -1826,6 +1871,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -1960,6 +2008,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "503": {
+            "description": "AI analysis is disabled"
           },
           "202": {
             "description": "Queued"
@@ -2182,6 +2233,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -2353,6 +2407,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -2524,6 +2581,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -2695,6 +2755,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -2866,6 +2929,9 @@
           },
           "500": {
             "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
           }
         },
         "parameters": [
@@ -2956,10 +3022,7 @@
         "summary": "Process liveness",
         "responses": {
           "200": {
-            "description": "Healthy/metrics"
-          },
-          "503": {
-            "description": "Not ready"
+            "description": "Process is running"
           }
         }
       }
@@ -2969,23 +3032,41 @@
         "summary": "Database readiness",
         "responses": {
           "200": {
-            "description": "Healthy/metrics"
+            "description": "Database is reachable"
           },
           "503": {
-            "description": "Not ready"
+            "description": "Database is unavailable"
           }
         }
       }
     },
     "/metrics": {
       "get": {
-        "summary": "Prometheus metrics; session or NRA_METRICS_TOKEN bearer required",
+        "summary": "Prometheus metrics",
+        "security": [
+          {
+            "operatorSession": []
+          },
+          {
+            "metricsToken": []
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Healthy/metrics"
+            "description": "Prometheus exposition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
-          "503": {
-            "description": "Not ready"
+          "401": {
+            "description": "An operator session or NRA_METRICS_TOKEN bearer is required"
+          },
+          "500": {
+            "description": "Metrics could not be collected"
           }
         }
       }
@@ -3001,6 +3082,11 @@
       "agentToken": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "metricsToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Dedicated NRA_METRICS_TOKEN; at least 32 bytes"
       }
     },
     "schemas": {

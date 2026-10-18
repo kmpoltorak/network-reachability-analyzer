@@ -9,7 +9,14 @@ health or lease policies. Secrets always come from the environment.
 Required: `NRA_DATABASE_URL` and a 12–72 byte `NRA_ADMIN_PASSWORD`. Other overrides
 use uppercase YAML names with `NRA_`: `NRA_BATCH_SIZE`, `NRA_LEASE_SECONDS`,
 `NRA_HISTORY_DAYS`, `NRA_LLM_COOLDOWN_SECONDS`, etc. See
-[controller.yaml](../configs/controller.yaml) and `internal/config/config.go`.
+[controller.yaml](../configs/controller.yaml) and
+[the environment mapping](../internal/config/config.go).
+
+Native controllers read the exported process environment. Docker Compose passes
+only variables declared under the controller service's `environment` in
+[compose.yaml](../compose.yaml). To add a custom override, declare it there or in
+a private Compose override and recreate the controller. A value in `.env` alone
+is used for Compose interpolation; it is not automatically passed to the process.
 
 Defaults: batch 100, agent considered unavailable after 90 seconds, lease 120
 seconds, 10,000 pending tasks, raw history off, transitions/resolved incidents
@@ -57,7 +64,7 @@ The small [qwen2.5:0.5b model](https://ollama.com/library/qwen2.5:0.5b) is suffi
 for an integration check; this is not an evaluation of diagnostic quality.
 
 ```sh
-docker run -d --name nra-ollama-test -p 127.0.0.1:11434:11434 \
+docker run --rm -d --name nra-ollama-test -p 127.0.0.1:11434:11434 \
   -v nra-ollama-test:/root/.ollama --memory=2g --cpus=2 ollama/ollama:latest
 docker exec nra-ollama-test ollama pull qwen2.5:0.5b
 NRA_TEST_OLLAMA_MODEL=qwen2.5:0.5b go test -count=1 -v \
@@ -71,8 +78,10 @@ usage. It fails if an explicitly selected model is unavailable, times out or
 returns invalid output. Standard tests skip it when `NRA_TEST_OLLAMA_MODEL` is
 unset. It does not download a model automatically or assert a particular diagnosis.
 Record the image digest, Ollama version and model digest when recording results;
-the `latest` tag and model tags can change. Stop the container after testing;
-its named volume retains the downloaded model for the next run.
+the `latest` tag and model tags can change. Stopping this disposable container
+removes it; its named volume retains the downloaded model for the next run.
+If a container with this name already exists from an earlier run, use
+`docker start nra-ollama-test` instead of creating another one.
 
 The [recorded smoke result](benchmarks/ollama-smoke.json) used Ollama 0.40.6 and
 qwen2.5:0.5b with two CPU cores and 2 GiB of container memory. It passed adapter,

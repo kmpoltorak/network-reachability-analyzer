@@ -132,14 +132,43 @@ for method, suffix, summary, body, role in routes:
     if body:
         body_schema = {"$ref": "#/components/schemas/" + body} if isinstance(body, str) else body
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": body_schema}}}
+        operation["responses"]["415"] = {"description": "Content-Type must be application/json"}
+    if method == "POST" and suffix == "/import/apply":
+        operation["responses"]["422"] = {"description": "Import preview contains validation errors; nothing was applied"}
+    if method == "POST" and suffix.endswith("/analyses"):
+        operation["responses"]["503"] = {"description": "AI analysis is disabled"}
     if method == "POST" and suffix in ("/import/apply", "/agents/provision", "/agent/register"):
         operation["responses"]["201"] = {"description": "Created"}
     if method == "POST" and (suffix.endswith("/analyses") or suffix.endswith("/test")):
         operation["responses"]["202"] = {"description": "Queued"}
     paths.setdefault(path, {})[method.lower()] = operation
 
-for path, summary in [("/healthz", "Process liveness"), ("/readyz", "Database readiness"), ("/metrics", "Prometheus metrics; session or NRA_METRICS_TOKEN bearer required")]:
-    paths[path] = {"get": {"summary": summary, "responses": {"200": {"description": "Healthy/metrics"}, "503": {"description": "Not ready"}}}}
+paths["/healthz"] = {
+    "get": {
+        "summary": "Process liveness",
+        "responses": {"200": {"description": "Process is running"}},
+    }
+}
+paths["/readyz"] = {
+    "get": {
+        "summary": "Database readiness",
+        "responses": {
+            "200": {"description": "Database is reachable"},
+            "503": {"description": "Database is unavailable"},
+        },
+    }
+}
+paths["/metrics"] = {
+    "get": {
+        "summary": "Prometheus metrics",
+        "security": [{"operatorSession": []}, {"metricsToken": []}],
+        "responses": {
+            "200": {"description": "Prometheus exposition", "content": {"text/plain": {"schema": text}}},
+            "401": {"description": "An operator session or NRA_METRICS_TOKEN bearer is required"},
+            "500": {"description": "Metrics could not be collected"},
+        },
+    },
+}
 
 document = {
     "openapi": "3.1.0", "info": {"title": "Network Reachability Analyzer", "version": "1.0.0"},
@@ -148,6 +177,7 @@ document = {
         "securitySchemes": {
             "operatorSession": {"type": "apiKey", "in": "cookie", "name": "nra_session"},
             "agentToken": {"type": "http", "scheme": "bearer"},
+            "metricsToken": {"type": "http", "scheme": "bearer", "description": "Dedicated NRA_METRICS_TOKEN; at least 32 bytes"},
         },
         "schemas": models,
     },

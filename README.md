@@ -63,7 +63,8 @@ HTTPS reverse proxy and secure cookies before exposing it remotely.
 
 ## Native development
 
-Requirements: Go 1.27.2 or later, Node 20.19 or later, pnpm 10.34.7, PostgreSQL 17.
+Requirements: Go 1.27.2 or later, Node 20 (20.19 or later) or Node 22.12 or later,
+pnpm 10.34.7 and PostgreSQL 17. CI and the Docker build use Node 22.
 
 ```sh
 cd web
@@ -147,9 +148,10 @@ an import with errors. Each import is limited to 10,000 rows and 1 MiB.
 
 ## API
 
-[OpenAPI](docs/openapi.json) documents `/api/v1`. Operators log in at `/auth/login`;
+[OpenAPI](docs/openapi.json) documents `/api/v1`. Operators log in at `/api/v1/auth/login`;
 mutations send the returned session cookie and `X-CSRF-Token`. Agents use separate
-bearer credentials. An authenticated endpoint request body is:
+bearer credentials. JSON requests require `Content-Type: application/json`.
+An authenticated endpoint request body is:
 
 ```json
 {"host":"example.com","port":443,"name":"Example HTTPS","enabled":true,"policy_id":"default"}
@@ -191,15 +193,16 @@ See [notification configuration](docs/operations.md#notifications).
 
 ## Tests and capacity
 
+Run these commands from the repository root after building the frontend as shown
+in Native development. Go tests embed that production build.
+
 ```sh
 # A dedicated test database is recommended; tests create and drop private schemas.
 export NRA_TEST_DATABASE_URL='postgres://localhost/nra_test?sslmode=disable'
 go test -race ./...
 go vet ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-cd web
-corepack pnpm test
-corepack pnpm build
+(cd web && corepack pnpm test && corepack pnpm build)
 ```
 
 Without `NRA_TEST_DATABASE_URL`, PostgreSQL and end-to-end HTTP tests explicitly
@@ -211,16 +214,19 @@ Browser tests use Chromium against the embedded production frontend, a real
 controller and agent, local TCP listeners and a disposable PostgreSQL schema:
 
 ```sh
-cd web
-corepack pnpm build
-corepack pnpm exec playwright install chromium
-corepack pnpm test:browser
+(
+  cd web
+  corepack pnpm build
+  corepack pnpm exec playwright install chromium
+  corepack pnpm test:browser
+)
 ```
 
 Set `NRA_TEST_DATABASE_URL` first. The suite checks desktop and mobile viewports,
 endpoint checks and edits, incident actions, import validation, viewer controls,
 configured agent health and logout. Browser reports and failure traces stay
-Git-ignored; CI retains failure diagnostics as artifacts.
+Git-ignored; CI retains failure diagnostics as artifacts. Docker builds exclude
+test reports, logs and generated caches; CI checks the actual build context.
 The live fixture allows a margin between heartbeat cadence and agent expiry;
 a separately stale agent still verifies the configured health window.
 

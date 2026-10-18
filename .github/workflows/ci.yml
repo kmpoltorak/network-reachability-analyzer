@@ -94,6 +94,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Verify test artifacts stay outside the Docker build context
+        run: |
+          mkdir -p web/test-results web/playwright-report tests/__pycache__ coverage
+          touch web/test-results/context-check web/playwright-report/context-check \
+            tests/__pycache__/context-check coverage/context-check \
+            context-check.log web/context-check.tsbuildinfo
+          docker build --file - --output "type=local,dest=$RUNNER_TEMP/nra-context" . <<'DOCKERFILE'
+          FROM scratch
+          COPY . /context
+          DOCKERFILE
+          for path in web/test-results web/playwright-report tests/__pycache__ \
+            coverage context-check.log web/context-check.tsbuildinfo; do
+            test ! -e "$RUNNER_TEMP/nra-context/context/$path"
+          done
+          test -f "$RUNNER_TEMP/nra-context/context/internal/storage/scheduler.go"
+          test -f "$RUNNER_TEMP/nra-context/context/web/package.json"
       - name: Build and provision the complete deployment
         run: python3 scripts/compose.py start
       - name: Exercise live container monitoring
