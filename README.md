@@ -227,6 +227,7 @@ while the controller, PostgreSQL and network have sufficient resources.
 The [isolated runtime drill](docs/runtime-validation.md) exercises actual HTTP/TCP
 agents, two controllers, sampled container CPU/RAM, process loss, a failure wave
 and database/agent-state restoration in a separate Docker project.
+See [backup and restore](docs/backup-restore.md) for deployment recovery steps.
 
 ## Operational limits
 

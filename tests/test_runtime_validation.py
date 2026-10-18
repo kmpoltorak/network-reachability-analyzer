@@ -32,9 +32,7 @@ class RuntimeValidationTests(unittest.TestCase):
             parsed = json.loads(output.stdout)
             self.assertTrue(parsed["networks"]["default"]["internal"])
             self.assertEqual(parsed["services"]["target"]["networks"]["default"]["ipv4_address"], "198.51.100.10")
-            for name in ("controller", "controller-two"):
-                port = parsed["services"][name]["ports"][0]
-                self.assertEqual(port["host_ip"], "127.0.0.1")
+            self.assertTrue(all(not service.get("ports") for service in parsed["services"].values()))
             for name in ("agent-west", "agent-east", "agent-north"):
                 service = parsed["services"][name]
                 hosts = service["extra_hosts"]

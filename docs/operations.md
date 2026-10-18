@@ -85,6 +85,10 @@ upgrading. Migrations run transactionally at startup under an advisory lock.
 Recreating containers should preserve named volumes. Never remove volumes as a
 routine upgrade step.
 
+Use the [backup and restore procedure](backup-restore.md) for a stopped-worker
+backup, restoration into a fresh database and agent credential/state recovery.
+The [isolated runtime drill](runtime-validation.md) checks this flow with test data.
+
 The Compose helper preserves `.env` and agent identities. If an unused one-hour
 provisioning token expires before an agent first starts, remove only the matching
 `NRA_PROVISION_TOKEN_WEST` or `_EAST` line and rerun the helper. Do not delete a

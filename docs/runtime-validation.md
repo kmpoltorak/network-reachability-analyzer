@@ -3,15 +3,18 @@
 Run the actual controller and agent images against a private PostgreSQL and TCP
 target. A randomly named Docker Compose project owns all containers and volumes.
 It uses an internal RFC 5737 subnet, explicit example.net host aliases and disabled
-HTTP proxies. Only controller API ports are published, on loopback with dynamically
-allocated ports. It does not use the normal deployment's `.env` or volumes.
+HTTP proxies. No ports are published; the Linux driver reaches controller APIs
+directly over its local private bridge. It does not use the normal deployment's
+`.env` or volumes.
 
 ```sh
 python3 -m tests.runtime_validation --endpoints 1000 --output runtime-results/report.json
 ```
 
-Requirements: Docker with Compose and a running daemon, Python 3.11 or later, and
+Requirements: a Linux host running Docker with Compose, Python 3.11 or later, and
 enough resources to build/run the images. The driver accepts 40–10,000 endpoints;
+run it on the Docker host, not through a remote Docker context. Docker Desktop's
+private bridge is inside its VM and cannot be used directly by this host driver.
 its bounded readiness/convergence timeouts can fail under insufficient capacity.
 It removes its own containers, volumes and image tags on completion or failure.
 Reports and temporary credentials/state dumps remain Git-ignored. CI runs 1,000

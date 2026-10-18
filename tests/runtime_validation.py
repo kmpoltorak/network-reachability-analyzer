@@ -5,6 +5,7 @@ import datetime
 import http.cookiejar
 import json
 from pathlib import Path
+import platform
 import re
 import secrets
 import statistics
@@ -37,7 +38,7 @@ def configuration(root, directory, project, count, password):
             "NRA_AGENT_DEAD_SECONDS": "45", "NRA_LLM_ENABLED": "false",
             "HTTP_PROXY": "", "HTTPS_PROXY": "", "ALL_PROXY": "", "NO_PROXY": "*",
         },
-        "ports": ["127.0.0.1::8080"], "read_only": True,
+        "read_only": True,
         "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
         "depends_on": {"postgres": {"condition": "service_healthy"}},
     }
@@ -130,7 +131,13 @@ class Deployment:
         return self.compose("exec", "-T", "postgres", "psql", "-U", "nra", "-d", database, "-At", "-c", query)
 
     def api(self, service="controller"):
-        return API("http://" + self.compose("port", service, "8080"), self.password)
+        # Linux hosts can reach their own internal bridge. Publishing ports on
+        # an internal-only network is ignored by Docker; keep egress disabled.
+        container = self.compose("ps", "-q", service)
+        address = subprocess.run(["docker", "inspect", "--format",
+                                  "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", container],
+                                 check=True, capture_output=True, text=True, timeout=20).stdout.strip()
+        return API("http://" + address + ":8080", self.password)
 
     def eventually(self, description, check, seconds=180):
         deadline = time.monotonic() + seconds
@@ -351,6 +358,8 @@ def main():
     parser.add_argument("--endpoints", type=int, default=200)
     parser.add_argument("--output", type=Path, required=True)
     arguments = parser.parse_args()
+    if platform.system() != "Linux":
+        parser.error("run this drill on a Linux Docker host; Docker Desktop's private bridge is inside its VM")
     if not 40 <= arguments.endpoints <= 10000:
         parser.error("endpoints must be 40..10000; a storm must exceed the admission cap")
     root = Path(__file__).resolve().parents[1]
