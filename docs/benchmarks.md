@@ -4,6 +4,9 @@ These measurements exercise PostgreSQL-backed scheduling, leasing and result
 ingestion. **They do not perform TCP connections, DNS lookups or HTTP agent
 transport.** They are not evidence of monitoring 100,000 real hosts.
 
+For real process/HTTP/TCP resource measurements, failover and backup restoration,
+see the separate [isolated runtime validation](runtime-validation.md).
+
 ## Method
 
 `cmd/loadgen` creates a randomly named schema in `NRA_TEST_DATABASE_URL`, applies

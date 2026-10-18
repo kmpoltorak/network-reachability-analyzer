@@ -224,6 +224,10 @@ the actual connection deadline. No host firewall or external target is used.
 They are not a real-network or agent capacity guarantee. More agents help only
 while the controller, PostgreSQL and network have sufficient resources.
 
+The [isolated runtime drill](docs/runtime-validation.md) exercises actual HTTP/TCP
+agents, two controllers, sampled container CPU/RAM, process loss, a failure wave
+and database/agent-state restoration in a separate Docker project.
+
 ## Operational limits
 
 - Aggregation refresh is asynchronous and bounded; large inventories can delay stale-state updates.
