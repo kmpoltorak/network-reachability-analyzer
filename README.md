@@ -169,6 +169,8 @@ actions. AI is optional and advisory. Configure a compatible `/v1` API base or a
 Ollama server, select a model and supply `NRA_LLM_API_KEY` when needed. No LLM
 credentials are needed for normal monitoring or alerts. Model output cannot change
 monitoring facts, execute commands or perform remediation.
+An [optional local Ollama smoke test](docs/operations.md#local-ollama-smoke-test)
+exercises the real adapter and validates model output using synthetic evidence.
 Analysis context includes a bounded time window, related incident history, state
 transitions and earlier incident measurements for latency comparison. Current and
 historical identities share redaction aliases; operator notes and diagnostics are

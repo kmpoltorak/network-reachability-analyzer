@@ -1,0 +1,48 @@
+{
+  "application_revision": "7a88b77",
+  "date": "2026-10-18",
+  "ollama_version": "0.40.6",
+  "image_digests": [
+    "ollama/ollama@sha256:265409e1d931028a8f7d5a32bcbafddd7bffbc6cc629d77efe9560adf692a5e7"
+  ],
+  "model": {
+    "name": "qwen2.5:0.5b",
+    "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+    "size": 397821319,
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "qwen2",
+      "families": [
+        "qwen2"
+      ],
+      "parameter_size": "494.03M",
+      "quantization_level": "Q4_K_M",
+      "context_length": 32768,
+      "embedding_length": 896,
+      "runner": "ggml"
+    }
+  },
+  "container_limits": {
+    "cpu_cores": 2,
+    "memory_bytes": 2147483648
+  },
+  "sample": {
+    "elapsed_seconds": 51.646,
+    "input_tokens": 338,
+    "output_tokens": 133,
+    "summary": "Observations from endpoint-1 with a timeout and endpoint-2 with a success. These observations suggest that endpoint-1 is experiencing a timeout problem."
+  },
+  "limitation": "The response passed structural/citation validation but its summary incorrectly described two endpoints for a fixture with one endpoint. This smoke check does not evaluate factual diagnostic quality.",
+  "restored_adapter_repeat": {
+    "elapsed_seconds": 34.162,
+    "input_tokens": 338,
+    "output_tokens": 121,
+    "summary": "Observation 1: One endpoint timed out while connected to another endpoint."
+  },
+  "sabotage_check": {
+    "change": "Changed Ollama adapter path from /api/chat to /api/intentionally-missing temporarily",
+    "observed_failure": "TestLocalOllamaAnalysis failed with analysis provider HTTP status 404",
+    "restored_result": "PASS"
+  }
+}

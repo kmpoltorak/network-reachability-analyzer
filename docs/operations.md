@@ -48,6 +48,38 @@ describe the latest stored aggregates for at most 32 representative endpoints,
 not the entire inventory. Redaction aliases are consistent across all observation
 and transition sources. Model citations must reference supplied observations.
 
+### Local Ollama smoke test
+
+Start a separate CPU-only container with its API bound to host loopback. The model
+is stored in its own Docker volume; no application database or credentials are
+used. These commands follow [Ollama's Docker setup](https://docs.ollama.com/docker).
+The small [qwen2.5:0.5b model](https://ollama.com/library/qwen2.5:0.5b) is sufficient
+for an integration check; this is not an evaluation of diagnostic quality.
+
+```sh
+docker run -d --name nra-ollama-test -p 127.0.0.1:11434:11434 \
+  -v nra-ollama-test:/root/.ollama --memory=2g --cpus=2 ollama/ollama:latest
+docker exec nra-ollama-test ollama pull qwen2.5:0.5b
+NRA_TEST_OLLAMA_MODEL=qwen2.5:0.5b go test -count=1 -v \
+  -run '^TestLocalOllamaAnalysis$' -timeout 3m ./internal/analysis
+docker stop nra-ollama-test
+```
+
+The test sends only synthetic, redacted observations to `127.0.0.1:11434`, uses
+the production adapter and output/citation validator, and requires reported token
+usage. It fails if an explicitly selected model is unavailable, times out or
+returns invalid output. Standard tests skip it when `NRA_TEST_OLLAMA_MODEL` is
+unset. It does not download a model automatically or assert a particular diagnosis.
+Record the image digest, Ollama version and model digest when recording results;
+the `latest` tag and model tags can change. Stop the container after testing;
+its named volume retains the downloaded model for the next run.
+
+The [recorded smoke result](benchmarks/ollama-smoke.json) used Ollama 0.40.6 and
+qwen2.5:0.5b with two CPU cores and 2 GiB of container memory. It passed adapter,
+schema/citation and token-usage checks. The model's summary incorrectly described
+two endpoints for observations of one endpoint. This is a concrete limit of this
+small-model trial: structural validation does not establish factual accuracy.
+
 ## Notifications
 
 Create a destination, then reference its ID in a rule:
