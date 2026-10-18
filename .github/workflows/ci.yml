@@ -69,7 +69,7 @@ jobs:
           '
       - run: go build ./cmd/...
       - name: Bootstrap readiness and private configuration tests
-        run: python3 -m unittest scripts.test_compose
+        run: python3 -m unittest scripts.test_compose tests.test_runtime_validation
       - name: Synthetic scheduling and ingestion without network probes
         run: |
           go run ./cmd/loadgen -endpoints 100 -replicas 3 > /tmp/synthetic-report.json
@@ -107,3 +107,15 @@ jobs:
           if [ -f .env ]; then
             docker compose --profile agents down --volumes
           fi
+
+  runtime-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Private processes, sampled resources, failover and backup restore
+        run: python3 -m tests.runtime_validation --endpoints 1000 --output runtime-results/report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-report
+          path: runtime-results/report.json

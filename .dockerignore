@@ -6,4 +6,5 @@ bin
 web/node_modules
 web/dist
 docs/benchmarks
+runtime-results
 agent-state.json

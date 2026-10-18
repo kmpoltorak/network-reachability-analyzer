@@ -1,0 +1,1469 @@
+{
+  "endpoints": 1000,
+  "replicas": 2,
+  "inventory_seconds": 1.1944362690000219,
+  "configuration": {
+    "controller_processes": 2,
+    "agent_processes": 3,
+    "agent_capacity": 64,
+    "agent_poll_seconds": 1,
+    "scheduler_batch": 200,
+    "lease_seconds": 65
+  },
+  "first_round_seconds": 16.70905268299998,
+  "first_round_observations": 2000,
+  "first_round_observations_per_second": 119.69559483374107,
+  "scheduling_delay_ms": 5413.0231425,
+  "lease_failover_seconds": 68.00322883499999,
+  "failure_storm_seconds": 15.428853486000008,
+  "maximum_notifications_admitted_per_minute": 20,
+  "database_restore_seconds": 2.7842072949999874,
+  "restored_tables_verified": [
+    "agent_credentials",
+    "agents",
+    "alert_rules",
+    "analyses",
+    "assignments",
+    "controller_settings",
+    "deliveries",
+    "destinations",
+    "endpoint_state",
+    "endpoints",
+    "groups",
+    "incident_events",
+    "incidents",
+    "latest_results",
+    "llm_daily",
+    "login_attempts",
+    "maintenance",
+    "metric_samples",
+    "operators",
+    "policies",
+    "provision_tokens",
+    "raw_results",
+    "schema_migrations",
+    "sessions",
+    "system_stats",
+    "transitions"
+  ],
+  "corrupt_backup_rejected": true,
+  "agent_identities_restored": true,
+  "monitoring_after_restore": true,
+  "resources": {
+    "agent-east": {
+      "samples": 36,
+      "mean_cpu_percent": 0.2127777777777778,
+      "maximum_cpu_percent": 0.68,
+      "maximum_memory_bytes": 11177820
+    },
+    "agent-north": {
+      "samples": 36,
+      "mean_cpu_percent": 0.20444444444444446,
+      "maximum_cpu_percent": 0.81,
+      "maximum_memory_bytes": 11523850
+    },
+    "agent-west": {
+      "samples": 18,
+      "mean_cpu_percent": 0.35777777777777775,
+      "maximum_cpu_percent": 0.83,
+      "maximum_memory_bytes": 10852761
+    },
+    "controller": {
+      "samples": 19,
+      "mean_cpu_percent": 11.545789473684211,
+      "maximum_cpu_percent": 33.45,
+      "maximum_memory_bytes": 12813598
+    },
+    "controller-two": {
+      "samples": 38,
+      "mean_cpu_percent": 11.091842105263158,
+      "maximum_cpu_percent": 21.35,
+      "maximum_memory_bytes": 13589544
+    },
+    "postgres": {
+      "samples": 40,
+      "mean_cpu_percent": 32.078,
+      "maximum_cpu_percent": 88.01,
+      "maximum_memory_bytes": 160012697
+    },
+    "target": {
+      "samples": 40,
+      "mean_cpu_percent": 0.088,
+      "maximum_cpu_percent": 0.64,
+      "maximum_memory_bytes": 12939427
+    }
+  },
+  "docker": {
+    "ServerVersion": "28.0.4",
+    "OSType": "linux",
+    "Architecture": "x86_64",
+    "NCPU": 2,
+    "MemTotal": 8323969024
+  },
+  "revision": "a9052ffc91f23abac9e19f82218f25b8d80c3361",
+  "started_at": "2026-10-18T09:12:54.997743+00:00",
+  "resource_samples": [
+    {
+      "phase": "first_round",
+      "service": "controller",
+      "cpu_percent": 8.22,
+      "memory_bytes": 11544821
+    },
+    {
+      "phase": "first_round",
+      "service": "controller-two",
+      "cpu_percent": 12.23,
+      "memory_bytes": 8437891
+    },
+    {
+      "phase": "first_round",
+      "service": "postgres",
+      "cpu_percent": 37.86,
+      "memory_bytes": 85070970
+    },
+    {
+      "phase": "first_round",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-east",
+      "cpu_percent": 0.57,
+      "memory_bytes": 7503609
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-north",
+      "cpu_percent": 0.74,
+      "memory_bytes": 9658433
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-west",
+      "cpu_percent": 0.83,
+      "memory_bytes": 10399776
+    },
+    {
+      "phase": "first_round",
+      "service": "controller",
+      "cpu_percent": 11.85,
+      "memory_bytes": 11744051
+    },
+    {
+      "phase": "first_round",
+      "service": "controller-two",
+      "cpu_percent": 12.99,
+      "memory_bytes": 11471421
+    },
+    {
+      "phase": "first_round",
+      "service": "postgres",
+      "cpu_percent": 51.03,
+      "memory_bytes": 93847552
+    },
+    {
+      "phase": "first_round",
+      "service": "target",
+      "cpu_percent": 0.2,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-east",
+      "cpu_percent": 0.67,
+      "memory_bytes": 8416919
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-north",
+      "cpu_percent": 0.7,
+      "memory_bytes": 10496245
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-west",
+      "cpu_percent": 0.61,
+      "memory_bytes": 10309599
+    },
+    {
+      "phase": "first_round",
+      "service": "controller",
+      "cpu_percent": 11.41,
+      "memory_bytes": 11911823
+    },
+    {
+      "phase": "first_round",
+      "service": "controller-two",
+      "cpu_percent": 12.91,
+      "memory_bytes": 11670650
+    },
+    {
+      "phase": "first_round",
+      "service": "postgres",
+      "cpu_percent": 43.05,
+      "memory_bytes": 96175390
+    },
+    {
+      "phase": "first_round",
+      "service": "target",
+      "cpu_percent": 0.47,
+      "memory_bytes": 12834570
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-east",
+      "cpu_percent": 0.67,
+      "memory_bytes": 8416919
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-north",
+      "cpu_percent": 0.63,
+      "memory_bytes": 10375659
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-west",
+      "cpu_percent": 0.55,
+      "memory_bytes": 10852761
+    },
+    {
+      "phase": "first_round",
+      "service": "controller",
+      "cpu_percent": 12.65,
+      "memory_bytes": 11796480
+    },
+    {
+      "phase": "first_round",
+      "service": "controller-two",
+      "cpu_percent": 14.82,
+      "memory_bytes": 12226396
+    },
+    {
+      "phase": "first_round",
+      "service": "postgres",
+      "cpu_percent": 46.99,
+      "memory_bytes": 105591603
+    },
+    {
+      "phase": "first_round",
+      "service": "target",
+      "cpu_percent": 0.48,
+      "memory_bytes": 12750684
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-east",
+      "cpu_percent": 0.1,
+      "memory_bytes": 8646557
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-north",
+      "cpu_percent": 0.11,
+      "memory_bytes": 10632560
+    },
+    {
+      "phase": "first_round",
+      "service": "agent-west",
+      "cpu_percent": 0.13,
+      "memory_bytes": 10716446
+    },
+    {
+      "phase": "first_round",
+      "service": "controller",
+      "cpu_percent": 9.65,
+      "memory_bytes": 11901337
+    },
+    {
+      "phase": "first_round",
+      "service": "controller-two",
+      "cpu_percent": 9.77,
+      "memory_bytes": 12341739
+    },
+    {
+      "phase": "first_round",
+      "service": "postgres",
+      "cpu_percent": 35.85,
+      "memory_bytes": 112826777
+    },
+    {
+      "phase": "first_round",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.11,
+      "memory_bytes": 8236564
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10894704
+    },
+    {
+      "phase": "failover",
+      "service": "agent-west",
+      "cpu_percent": 0.0,
+      "memory_bytes": 0
+    },
+    {
+      "phase": "failover",
+      "service": "controller",
+      "cpu_percent": 11.06,
+      "memory_bytes": 12268339
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.9,
+      "memory_bytes": 12100567
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 27.94,
+      "memory_bytes": 77384908
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 8236564
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10378805
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.84,
+      "memory_bytes": 12582912
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 21.23,
+      "memory_bytes": 77563166
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.2,
+      "memory_bytes": 10842275
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10894704
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.73,
+      "memory_bytes": 12394168
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 28.95,
+      "memory_bytes": 78265712
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.13,
+      "memory_bytes": 10863247
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10905190
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.98,
+      "memory_bytes": 12656312
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 21.6,
+      "memory_bytes": 78580285
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10632560
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10947133
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 14.54,
+      "memory_bytes": 12582912
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 25.49,
+      "memory_bytes": 79020687
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.1,
+      "memory_bytes": 11156848
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 11188305
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.83,
+      "memory_bytes": 12341739
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 20.57,
+      "memory_bytes": 78999715
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.08,
+      "memory_bytes": 10894704
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10705960
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.8,
+      "memory_bytes": 12373196
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 21.23,
+      "memory_bytes": 79209431
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 11146362
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10968104
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.79,
+      "memory_bytes": 12687769
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 20.78,
+      "memory_bytes": 79429632
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.1,
+      "memory_bytes": 11177820
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.06,
+      "memory_bytes": 11219763
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.69,
+      "memory_bytes": 12341739
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 17.56,
+      "memory_bytes": 82103500
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10915676
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 11230248
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 11.55,
+      "memory_bytes": 12436111
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 19.21,
+      "memory_bytes": 82145443
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.03,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 11167334
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 11230248
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 10.34,
+      "memory_bytes": 12603883
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 21.09,
+      "memory_bytes": 82155929
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 11156848
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10726932
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.95,
+      "memory_bytes": 12614369
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 20.94,
+      "memory_bytes": 84630568
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.1,
+      "memory_bytes": 10915676
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10989076
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 10.04,
+      "memory_bytes": 12425625
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 21.5,
+      "memory_bytes": 85689630
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10632560
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10968104
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.3,
+      "memory_bytes": 12509511
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 18.16,
+      "memory_bytes": 86790635
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.08,
+      "memory_bytes": 10873733
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.1,
+      "memory_bytes": 10695475
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.33,
+      "memory_bytes": 12519997
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 17.92,
+      "memory_bytes": 86738206
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10852761
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 11177820
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.37,
+      "memory_bytes": 12499025
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 19.17,
+      "memory_bytes": 95294586
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10601103
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10926161
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 10.89,
+      "memory_bytes": 12761169
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 21.38,
+      "memory_bytes": 88342528
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12488540
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.1,
+      "memory_bytes": 10863247
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 11177820
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 11.13,
+      "memory_bytes": 12446597
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 20.58,
+      "memory_bytes": 88636129
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 11114905
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.0,
+      "memory_bytes": 10936647
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.13,
+      "memory_bytes": 12373196
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 17.82,
+      "memory_bytes": 88793415
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10622074
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10684989
+    },
+    {
+      "phase": "failover",
+      "service": "agent-west",
+      "cpu_percent": 0.15,
+      "memory_bytes": 5193596
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.06,
+      "memory_bytes": 12624855
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 30.81,
+      "memory_bytes": 114085068
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10884218
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.08,
+      "memory_bytes": 10947133
+    },
+    {
+      "phase": "failover",
+      "service": "agent-west",
+      "cpu_percent": 0.08,
+      "memory_bytes": 5193596
+    },
+    {
+      "phase": "failover",
+      "service": "controller",
+      "cpu_percent": 11.17,
+      "memory_bytes": 11251220
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.66,
+      "memory_bytes": 12540968
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 34.13,
+      "memory_bytes": 115343360
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 11135877
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10957619
+    },
+    {
+      "phase": "failover",
+      "service": "agent-west",
+      "cpu_percent": 0.1,
+      "memory_bytes": 5459935
+    },
+    {
+      "phase": "failover",
+      "service": "controller",
+      "cpu_percent": 8.67,
+      "memory_bytes": 12184453
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.09,
+      "memory_bytes": 12593397
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 34.23,
+      "memory_bytes": 116287078
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failover",
+      "service": "agent-east",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10632560
+    },
+    {
+      "phase": "failover",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10957619
+    },
+    {
+      "phase": "failover",
+      "service": "agent-west",
+      "cpu_percent": 0.06,
+      "memory_bytes": 5214568
+    },
+    {
+      "phase": "failover",
+      "service": "controller",
+      "cpu_percent": 9.14,
+      "memory_bytes": 11943280
+    },
+    {
+      "phase": "failover",
+      "service": "controller-two",
+      "cpu_percent": 9.39,
+      "memory_bytes": 12750684
+    },
+    {
+      "phase": "failover",
+      "service": "postgres",
+      "cpu_percent": 34.66,
+      "memory_bytes": 116706508
+    },
+    {
+      "phase": "failover",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-east",
+      "cpu_percent": 0.1,
+      "memory_bytes": 10894704
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-north",
+      "cpu_percent": 0.07,
+      "memory_bytes": 10957619
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-west",
+      "cpu_percent": 0.08,
+      "memory_bytes": 7589593
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller",
+      "cpu_percent": 9.08,
+      "memory_bytes": 11838423
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller-two",
+      "cpu_percent": 6.96,
+      "memory_bytes": 12478054
+    },
+    {
+      "phase": "failure_storm",
+      "service": "postgres",
+      "cpu_percent": 27.68,
+      "memory_bytes": 118803660
+    },
+    {
+      "phase": "failure_storm",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-east",
+      "cpu_percent": 0.41,
+      "memory_bytes": 10936647
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-north",
+      "cpu_percent": 0.44,
+      "memory_bytes": 11041505
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-west",
+      "cpu_percent": 0.57,
+      "memory_bytes": 10051649
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller",
+      "cpu_percent": 9.48,
+      "memory_bytes": 12111052
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller-two",
+      "cpu_percent": 14.6,
+      "memory_bytes": 13138657
+    },
+    {
+      "phase": "failure_storm",
+      "service": "postgres",
+      "cpu_percent": 45.0,
+      "memory_bytes": 122683392
+    },
+    {
+      "phase": "failure_storm",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-east",
+      "cpu_percent": 0.43,
+      "memory_bytes": 10800332
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-north",
+      "cpu_percent": 0.44,
+      "memory_bytes": 10842275
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-west",
+      "cpu_percent": 0.54,
+      "memory_bytes": 10199498
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller",
+      "cpu_percent": 10.66,
+      "memory_bytes": 12194938
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller-two",
+      "cpu_percent": 13.64,
+      "memory_bytes": 13505658
+    },
+    {
+      "phase": "failure_storm",
+      "service": "postgres",
+      "cpu_percent": 43.28,
+      "memory_bytes": 128345702
+    },
+    {
+      "phase": "failure_storm",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-east",
+      "cpu_percent": 0.48,
+      "memory_bytes": 10884218
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-north",
+      "cpu_percent": 0.35,
+      "memory_bytes": 11523850
+    },
+    {
+      "phase": "failure_storm",
+      "service": "agent-west",
+      "cpu_percent": 0.6,
+      "memory_bytes": 10601103
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller",
+      "cpu_percent": 8.12,
+      "memory_bytes": 12813598
+    },
+    {
+      "phase": "failure_storm",
+      "service": "controller-two",
+      "cpu_percent": 18.01,
+      "memory_bytes": 13589544
+    },
+    {
+      "phase": "failure_storm",
+      "service": "postgres",
+      "cpu_percent": 31.25,
+      "memory_bytes": 134322585
+    },
+    {
+      "phase": "failure_storm",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "backup_restore",
+      "service": "agent-east",
+      "cpu_percent": 0.0,
+      "memory_bytes": 0
+    },
+    {
+      "phase": "backup_restore",
+      "service": "agent-north",
+      "cpu_percent": 0.0,
+      "memory_bytes": 0
+    },
+    {
+      "phase": "backup_restore",
+      "service": "agent-west",
+      "cpu_percent": 0.0,
+      "memory_bytes": 0
+    },
+    {
+      "phase": "backup_restore",
+      "service": "controller",
+      "cpu_percent": 0.0,
+      "memory_bytes": 0
+    },
+    {
+      "phase": "backup_restore",
+      "service": "controller-two",
+      "cpu_percent": 0.0,
+      "memory_bytes": 0
+    },
+    {
+      "phase": "backup_restore",
+      "service": "postgres",
+      "cpu_percent": 50.46,
+      "memory_bytes": 57168363
+    },
+    {
+      "phase": "backup_restore",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "backup_restore",
+      "service": "postgres",
+      "cpu_percent": 44.95,
+      "memory_bytes": 59915632
+    },
+    {
+      "phase": "backup_restore",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "backup_restore",
+      "service": "postgres",
+      "cpu_percent": 13.15,
+      "memory_bytes": 86549463
+    },
+    {
+      "phase": "backup_restore",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller",
+      "cpu_percent": 33.45,
+      "memory_bytes": 11670650
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller-two",
+      "cpu_percent": 21.35,
+      "memory_bytes": 9621733
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "postgres",
+      "cpu_percent": 88.01,
+      "memory_bytes": 141557760
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "target",
+      "cpu_percent": 0.02,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-east",
+      "cpu_percent": 0.61,
+      "memory_bytes": 7487881
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-north",
+      "cpu_percent": 0.81,
+      "memory_bytes": 8158969
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-west",
+      "cpu_percent": 0.62,
+      "memory_bytes": 10068426
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller",
+      "cpu_percent": 15.94,
+      "memory_bytes": 12006195
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller-two",
+      "cpu_percent": 12.82,
+      "memory_bytes": 9830400
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "postgres",
+      "cpu_percent": 52.44,
+      "memory_bytes": 151414374
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "target",
+      "cpu_percent": 0.64,
+      "memory_bytes": 12939427
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-east",
+      "cpu_percent": 0.68,
+      "memory_bytes": 8134852
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-north",
+      "cpu_percent": 0.63,
+      "memory_bytes": 8179941
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-west",
+      "cpu_percent": 0.72,
+      "memory_bytes": 10399776
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller",
+      "cpu_percent": 16.0,
+      "memory_bytes": 11827937
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller-two",
+      "cpu_percent": 15.7,
+      "memory_bytes": 9924771
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "postgres",
+      "cpu_percent": 55.22,
+      "memory_bytes": 153406668
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "target",
+      "cpu_percent": 0.59,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-east",
+      "cpu_percent": 0.61,
+      "memory_bytes": 8249147
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-north",
+      "cpu_percent": 0.67,
+      "memory_bytes": 8491368
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-west",
+      "cpu_percent": 0.71,
+      "memory_bytes": 10346299
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller",
+      "cpu_percent": 13.36,
+      "memory_bytes": 11922309
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller-two",
+      "cpu_percent": 15.35,
+      "memory_bytes": 12373196
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "postgres",
+      "cpu_percent": 49.22,
+      "memory_bytes": 157076684
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "target",
+      "cpu_percent": 0.63,
+      "memory_bytes": 12897484
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-east",
+      "cpu_percent": 0.07,
+      "memory_bytes": 8240758
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-north",
+      "cpu_percent": 0.14,
+      "memory_bytes": 8760852
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "agent-west",
+      "cpu_percent": 0.09,
+      "memory_bytes": 10346299
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller",
+      "cpu_percent": 9.46,
+      "memory_bytes": 12698255
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "controller-two",
+      "cpu_percent": 9.01,
+      "memory_bytes": 11985223
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "postgres",
+      "cpu_percent": 30.73,
+      "memory_bytes": 160012697
+    },
+    {
+      "phase": "restored_monitoring",
+      "service": "target",
+      "cpu_percent": 0.01,
+      "memory_bytes": 12897484
+    }
+  ]
+}

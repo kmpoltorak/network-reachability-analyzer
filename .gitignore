@@ -4,6 +4,7 @@ bin/
 node_modules/
 .pnpm-store/
 coverage/
+runtime-results/
 test-results/
 playwright-report/
 *.tsbuildinfo
