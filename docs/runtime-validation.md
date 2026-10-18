@@ -15,7 +15,7 @@ Requirements: a Linux host running Docker with Compose, Python 3.11 or later, an
 enough resources to build/run the images. The driver accepts 40–10,000 endpoints;
 run it on the Docker host, not through a remote Docker context. Docker Desktop's
 private bridge is inside its VM and cannot be used directly by this host driver.
-its bounded readiness/convergence timeouts can fail under insufficient capacity.
+Its bounded readiness/convergence timeouts can fail under insufficient capacity.
 It removes its own containers, volumes and image tags on completion or failure.
 Reports and temporary credentials/state dumps remain Git-ignored. CI runs 1,000
 endpoints and retains the successful `runtime-report` artifact.
@@ -56,3 +56,44 @@ the containers' hosts files; this does not measure remote DNS, geographic latenc
 independent failure domains or production network capacity. Extra controllers and
 agent labels do not establish physical independence. Synthetic inventory benchmarks
 and their different methodology remain in [benchmarks](benchmarks.md).
+
+## Recorded run
+
+[Full JSON report](benchmarks/runtime-1000.json), from the successful
+[CI run](https://github.com/kmpoltorak/network-reachability-analyzer/actions/runs/39114445685)
+on 2026-10-18, revision `a9052ff`. Docker 28.0.4 on Linux x86_64 reported two logical
+CPUs and 8,323,969,024 bytes of memory. These are resources visible to the Docker
+engine, not dedicated hardware or a production capacity estimate.
+
+| Measurement | Result |
+|---|---:|
+| Endpoints / observations in first replicated round | 1,000 / 2,000 |
+| First round, including agent startup | 16.71 s |
+| First-round aggregate observation rate | 119.70/s |
+| Mean schedule-to-check-start delay | 5,413.02 ms |
+| Abandoned-task recovery, including 65-second lease | 68.00 s |
+| Failure wave to DOWN/incidents plus sent/suppressed notifications | 15.43 s |
+| Maximum admissions in an observed one-minute window | 20 |
+| Database restore plus all-table comparison | 2.78 s |
+| Public tables compared before starting recovered workers | 26 |
+
+The scheduling delay includes waiting for agents to start after inventory creation.
+The observation rate covers one short round. It is not a sustained throughput or
+saturation measurement. Recovery also verified incident acknowledgement/notes,
+three stable agent identities with new heartbeats, mode-0600 state files and every
+endpoint UP after another real check round. An empty archive was rejected.
+
+| Component | Samples | Mean CPU % | Sampled max CPU % | Sampled max memory, MiB |
+|---|---:|---:|---:|---:|
+| agent-east | 36 | 0.21 | 0.68 | 10.66 |
+| agent-north | 36 | 0.20 | 0.81 | 10.99 |
+| agent-west | 18 | 0.36 | 0.83 | 10.35 |
+| controller | 19 | 11.55 | 33.45 | 12.22 |
+| controller-two | 38 | 11.09 | 21.35 | 12.96 |
+| PostgreSQL | 40 | 32.08 | 88.01 | 152.60 |
+| Private TCP/webhook target | 40 | 0.09 | 0.64 | 12.34 |
+
+Means include the idle lease wait; brief TCP bursts can fall between samples.
+PostgreSQL had the highest sampled CPU and memory in this run. This does not prove
+which component would saturate first under sustained load. Killed/stopped processes
+have fewer samples. The report retains each sample's phase and component.
