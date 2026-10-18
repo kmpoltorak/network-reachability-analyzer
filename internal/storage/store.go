@@ -220,8 +220,9 @@ func (s *Store) PutEndpoints(ctx context.Context, es []model.Endpoint) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	for _, e := range es {
-		inserted, err := tx.Exec(ctx, `
+	inserted := make([]bool, len(es))
+	for i, e := range es {
+		tag, err := tx.Exec(ctx, `
 			INSERT INTO endpoints(id, host, port, group_id, policy_id, config, enabled)
 			VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6, $7)
 			ON CONFLICT(id) DO NOTHING`,
@@ -229,12 +230,28 @@ func (s *Store) PutEndpoints(ctx context.Context, es []model.Endpoint) error {
 		if err != nil {
 			return err
 		}
-		if inserted.RowsAffected() == 1 {
+		inserted[i] = tag.RowsAffected() == 1
+	}
+	// Acquire the entire batch before updating assignments. Scheduling and
+	// ingestion also lock targets in ID order before touching their tasks.
+	ids := make([]string, 0, len(es))
+	for _, e := range es {
+		ids = append(ids, e.ID)
+	}
+	var locked int
+	if err = tx.QueryRow(ctx, `
+		SELECT count(*) FROM (
+			SELECT id FROM endpoints WHERE id = ANY($1) ORDER BY id FOR UPDATE
+		) AS locked_targets`, ids).Scan(&locked); err != nil {
+		return err
+	}
+	for i, e := range es {
+		if inserted[i] {
 			continue
 		}
 		var host string
 		var port int
-		if err = tx.QueryRow(ctx, "SELECT host, port FROM endpoints WHERE id = $1 FOR UPDATE", e.ID).Scan(&host, &port); err != nil {
+		if err = tx.QueryRow(ctx, "SELECT host, port FROM endpoints WHERE id = $1", e.ID).Scan(&host, &port); err != nil {
 			return err
 		}
 		changed := host != e.Host || port != e.Port

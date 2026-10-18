@@ -39,9 +39,14 @@ again without adding another observation. Per-agent upserts reject older schedul
 times. Completed task identities are retained for 24 hours.
 
 PostgreSQL advisory locks serialize scheduling decisions and job budget
-reservations. `FOR UPDATE SKIP LOCKED` coordinates row acquisition. Results,
-current observations and counters commit together. Shared metric row locks are
-taken in a consistent order to avoid ingestion deadlocks.
+reservations. Selected due targets are locked in ID order before any assignment
+updates, matching result ingestion and bulk inventory edits. The scheduler waits
+for aggregation locks instead of skipping the same target on successive ticks;
+the database lock timeout remains three seconds. It then restores due-time order
+before creating rounds. Capacity reclaimed by expired-task cleanup is available
+on the next scheduling tick. Queue claims still use `FOR UPDATE SKIP LOCKED`.
+Results, current observations and counters commit together. Shared metric row
+locks are taken in a consistent order to avoid ingestion deadlocks.
 
 ## Freshness and quorum
 

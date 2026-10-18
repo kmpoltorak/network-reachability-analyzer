@@ -24,6 +24,18 @@ func (s *Store) Schedule(ctx context.Context) error {
 		return err
 	}
 
+	// Lock targets before assignments, matching ingestion and inventory updates.
+	// ponytail: count before cleanup; reclaimed capacity is used on the next tick.
+	var pending int
+	if err = tx.QueryRow(ctx, "SELECT count(*) FROM assignments WHERE state IN ('queued', 'leased')").Scan(&pending); err != nil {
+		return err
+	}
+	if available := s.Config.MaxPending - pending; available > 0 {
+		if err = s.createRounds(ctx, tx, available); err != nil {
+			return err
+		}
+	}
+
 	// Expired leases may be delivered again. A new token fences the old holder.
 	tag, err := tx.Exec(ctx, `
 		UPDATE assignments SET state = 'queued', agent_id = NULL,
@@ -55,16 +67,6 @@ func (s *Store) Schedule(ctx context.Context) error {
 		return err
 	}
 
-	var pending int
-	if err = tx.QueryRow(ctx, "SELECT count(*) FROM assignments WHERE state IN ('queued', 'leased')").Scan(&pending); err != nil {
-		return err
-	}
-	available := s.Config.MaxPending - pending
-	if available > 0 {
-		if err = s.createRounds(ctx, tx, available); err != nil {
-			return err
-		}
-	}
 	if err = s.reserveTasks(ctx, tx); err != nil {
 		return err
 	}
@@ -73,22 +75,29 @@ func (s *Store) Schedule(ctx context.Context) error {
 
 func (s *Store) createRounds(ctx context.Context, tx pgx.Tx, available int) error {
 	rows, err := tx.Query(ctx, `
-		SELECT e.id, p.config FROM endpoints e JOIN policies p ON p.id = e.policy_id
+		WITH candidates AS MATERIALIZED (
+			SELECT e.id FROM endpoints e
+			WHERE e.enabled AND e.next_due <= now()
+			AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.endpoint_id = e.id
+			                AND a.state IN ('queued', 'leased'))
+			ORDER BY e.next_due, e.id LIMIT $1
+		)
+		SELECT e.id, e.next_due, p.config FROM candidates c
+		JOIN endpoints e ON e.id = c.id JOIN policies p ON p.id = e.policy_id
 		WHERE e.enabled AND e.next_due <= now()
-		AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.endpoint_id = e.id
-		                AND a.state IN ('queued', 'leased'))
-		ORDER BY e.next_due, e.id LIMIT $1 FOR UPDATE OF e SKIP LOCKED`, s.Config.BatchSize)
+		ORDER BY e.id FOR UPDATE OF e`, s.Config.BatchSize)
 	if err != nil {
 		return err
 	}
 	type dueEndpoint struct {
 		id     string
+		at     time.Time
 		policy model.Policy
 	}
 	due := []dueEndpoint{}
 	for rows.Next() {
 		var d dueEndpoint
-		if err = rows.Scan(&d.id, &d.policy); err != nil {
+		if err = rows.Scan(&d.id, &d.at, &d.policy); err != nil {
 			rows.Close()
 			return err
 		}
@@ -98,6 +107,14 @@ func (s *Store) createRounds(ctx context.Context, tx pgx.Tx, available int) erro
 	if err = rows.Err(); err != nil {
 		return err
 	}
+	// Wait for short aggregation locks instead of repeatedly skipping a target.
+	// Acquire locks in ID order, then restore oldest-due scheduling priority.
+	sort.Slice(due, func(i, j int) bool {
+		if due[i].at.Equal(due[j].at) {
+			return due[i].id < due[j].id
+		}
+		return due[i].at.Before(due[j].at)
+	})
 
 	for _, d := range due {
 		if available < d.policy.Replicas {

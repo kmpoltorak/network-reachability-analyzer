@@ -133,6 +133,12 @@ size, so reducing that setting does not block an agent's persisted result queue.
 If a batch contains an expired lease, the agent retries its results individually
 and retains any unsent results across outages and restarts.
 
+Scheduling selects the oldest due targets and waits for their row locks within
+the existing database and request timeouts, so a short aggregation lock does not
+skip a target. Scheduling, result ingestion and bulk inventory edits acquire target
+locks in ID order before touching assignments. Pending work is counted before
+expired-task cleanup; capacity freed by cleanup is available on the next tick.
+
 Imports accept text `example.com:443`, `192.0.2.1:80`, `[2001:db8::1]:443`, CSV with
 `host,port` and optional `name`, [YAML](configs/endpoints.yaml), or separate
 [hosts](configs/hosts.txt) and [ports](configs/ports.txt). The Cartesian product
