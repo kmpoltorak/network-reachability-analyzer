@@ -73,6 +73,11 @@ per destination per minute are admitted. Excess and maintenance events are recor
 as suppressed and reconsidered. Acknowledgement stops new problem evaluation and
 escalation; an already queued message may still be delivered. Recovery is separate.
 
+Deferred records retain their original creation timestamps. The admission window
+also counts their latest scheduling/send time, so ending maintenance or retrying
+an old suppressed wave cannot release the whole backlog at once. This conservative
+window can delay further admissions after retries; it does not rewrite history.
+
 ## Backups and upgrades
 
 Back up PostgreSQL and all agent state directories/volumes. Test restores before

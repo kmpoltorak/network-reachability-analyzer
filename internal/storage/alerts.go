@@ -124,11 +124,12 @@ func (s *Store) queueAlert(ctx context.Context, tx pgx.Tx, incident Incident, ru
 			return err
 		}
 	}
-	// A destination gets at most 20 new notifications per minute. Suppressed
-	// records are retried after the window, keeping widespread outages bounded.
+	// Re-admitted records keep their original creation time. Count their latest
+	// scheduling/send time too, so an old deferred wave cannot bypass the cap.
 	if err := tx.QueryRow(ctx, `
 		SELECT count(*) FROM deliveries WHERE destination_id = $1
-		AND status IN ('queued', 'processing', 'sent') AND created_at > now() - interval '1 minute'`, destination).Scan(&recent); err != nil {
+		AND status IN ('queued', 'processing', 'sent')
+		AND GREATEST(created_at, run_after, sent_at) > now() - interval '1 minute'`, destination).Scan(&recent); err != nil {
 		return err
 	}
 	if recent >= 20 && mutedUntil.IsZero() {
