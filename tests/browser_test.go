@@ -25,7 +25,9 @@ func TestBrowserWorkflows(t *testing.T) {
 		t.Fatal("browser tests require an isolated NRA_TEST_DATABASE_URL")
 	}
 	store, server := fixture(t)
-	store.Config.AgentDeadSeconds = 15
+	// The real agent heartbeats every 15 seconds. Keep a scheduling margin while
+	// still testing a custom health window shorter than the 90-second default.
+	store.Config.AgentDeadSeconds = 45
 	policy := model.DefaultPolicy()
 	policy.IntervalSeconds, policy.TimeoutMS, policy.FreshnessSeconds = 2, 200, 30
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
@@ -44,7 +46,7 @@ func TestBrowserWorkflows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.Pool.Exec(ctx, "UPDATE agents SET last_seen = now() - interval '30 seconds' WHERE id = $1", stale.ID); err != nil {
+	if _, err = store.Pool.Exec(ctx, "UPDATE agents SET last_seen = now() - interval '60 seconds' WHERE id = $1", stale.ID); err != nil {
 		t.Fatal(err)
 	}
 	token, err := store.Provision(ctx, model.Agent{Name: "Browser fixture agent", Region: "west", Capacity: 4})

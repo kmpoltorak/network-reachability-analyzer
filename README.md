@@ -213,6 +213,8 @@ Set `NRA_TEST_DATABASE_URL` first. The suite checks desktop and mobile viewports
 endpoint checks and edits, incident actions, import validation, viewer controls,
 configured agent health and logout. Browser reports and failure traces stay
 Git-ignored; CI retains failure diagnostics as artifacts.
+The live fixture allows a margin between heartbeat cadence and agent expiry;
+a separately stale agent still verifies the configured health window.
 
 CI also builds and exercises the complete Compose deployment. PostgreSQL tests
 create and drop isolated schemas. Real TCP tests use local listeners; controller
