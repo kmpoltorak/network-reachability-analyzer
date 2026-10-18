@@ -2,11 +2,12 @@ name: network-reachability-analyzer
 
 services:
   postgres:
+    profiles: [local-db]
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: nra
       POSTGRES_USER: nra
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python3 scripts/compose.py start first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +22,7 @@ services:
       context: .
       target: controller
     environment:
-      NRA_DATABASE_URL: postgres://nra:${POSTGRES_PASSWORD}@postgres:5432/nra?sslmode=disable
+      NRA_DATABASE_URL: ${NRA_DATABASE_URL:?Set NRA_DATABASE_URL in the private .env file}
       NRA_ADMIN_USER: ${NRA_ADMIN_USER:-admin}
       NRA_ADMIN_PASSWORD: ${NRA_ADMIN_PASSWORD:?Set a generated admin password}
       NRA_METRICS_TOKEN: ${NRA_METRICS_TOKEN:-}
@@ -35,9 +36,6 @@ services:
     volumes:
       - ./configs/controller.compose.yaml:/etc/nra/controller.yaml:ro
     command: [-config, /etc/nra/controller.yaml]
-    depends_on:
-      postgres:
-        condition: service_healthy
     restart: unless-stopped
     read_only: true
     tmpfs:

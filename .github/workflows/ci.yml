@@ -116,12 +116,12 @@ jobs:
         run: python3 tests/compose_smoke.py
       - name: Container diagnostics
         if: failure()
-        run: docker compose --profile agents logs --no-color --tail=100
+        run: docker compose --profile local-db --profile agents logs --no-color --tail=100
       - name: Stop test deployment
         if: always()
         run: |
           if [ -f .env ]; then
-            docker compose --profile agents down --volumes
+            docker compose --profile local-db --profile agents down --volumes
           fi
 
   runtime-validation:

@@ -17,6 +17,9 @@ only variables declared under the controller service's `environment` in
 [compose.yaml](../compose.yaml). To add a custom override, declare it there or in
 a private Compose override and recreate the controller. A value in `.env` alone
 is used for Compose interpolation; it is not automatically passed to the process.
+`NRA_DATABASE_URL` is explicitly forwarded and selects either a local or remote
+PostgreSQL instance. The optional `local-db` profile is described in
+[the database setup](../README.md#choose-a-local-or-remote-database).
 
 Defaults: batch 100, agent considered unavailable after 90 seconds, lease 120
 seconds, 10,000 pending tasks, raw history off, transitions/resolved incidents

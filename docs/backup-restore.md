@@ -5,7 +5,7 @@ agent credentials. Each agent's state file contains its matching credential and
 unsent observations. Preserve both, plus deployment configuration and environment
 secrets. A database dump alone cannot reconstruct an agent's private credential.
 
-The following commands target the repository's default Compose deployment. Run
+The following commands target Compose with its optional local database. Run
 them from its directory with Docker access. For custom deployments, stop every
 controller and agent replica and use the configured database/user/state paths.
 Keep backups encrypted and access-controlled, with a copy off the deployment host.
@@ -77,12 +77,12 @@ docker compose --profile agents run --rm --no-deps -T --entrypoint sh agent-east
   -ec 'umask 077; cat > /var/lib/nra/agent-state.json; chmod 600 /var/lib/nra/agent-state.json' < "$backup_dir/east-state.json"
 ```
 
-Securely restore the matching `.env`/configuration. In a private Compose override,
-change the controller's `NRA_DATABASE_URL` database component from `nra` to
-`nra_restored`, preserving the correct connection credentials. Pass that override
-to every subsequent Compose command. The default `compose.yaml` fixes this URL,
-so adding a different URL to `.env` alone does not change it. Recreate controllers
-to apply the environment and start the agents with their restored files.
+Securely restore the matching `.env`/configuration. Change `NRA_DATABASE_URL` in
+the private `.env` from database `nra` to `nra_restored`, preserving the correct
+connection credentials. Clear or update any shell override of this variable.
+Recreate controllers to apply the environment and start the agents with their
+restored files. For a remote database, use that provider's backup/restore tools
+and the restored database URL; the local `postgres` commands above do not apply.
 
 Use the backed-up application revision first. Verify readiness, login, inventory,
 incident notes/actions and fresh agent heartbeats. Confirm the agent IDs are

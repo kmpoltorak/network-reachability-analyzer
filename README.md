@@ -42,24 +42,69 @@ cd network-reachability-analyzer
 python3 scripts/compose.py start
 ```
 
-The helper builds the images, starts PostgreSQL and the controller, and provisions
-two sample agents through the real API. It generates credentials in a private,
-Git-ignored `.env`. It creates no monitoring targets and prints no secrets.
+The helper builds the images, starts the controller and provisions two sample
+agents through the real API. Without an existing `.env`, it generates private,
+Git-ignored credentials and a URL for the optional local PostgreSQL container.
+It starts that database and waits for its health check when the URL hostname is
+`postgres`. A different hostname uses the selected external database instead.
+It creates no monitoring targets and prints no secrets.
 
 Open `http://127.0.0.1:8080`. Read the initial administrator credentials from your
 private `.env`, then add authorized endpoints in **Endpoints**. Both sample agents
 share one host; independent monitoring locations require agents on remote networks.
 
 ```sh
-docker compose --profile agents ps
-docker compose --profile agents logs -f controller agent-west agent-east
-docker compose --profile agents down
+docker compose --profile local-db --profile agents ps
+docker compose --profile local-db --profile agents logs -f controller agent-west agent-east
+docker compose --profile local-db --profile agents down
 ```
 
 Named volumes preserve data. `down --volumes` deletes it; use that only for a
 deliberate reset. Back up PostgreSQL and agent identity volumes. The default service
 binds to host loopback and uses HTTP on its private network. Configure a trusted
 HTTPS reverse proxy and secure cookies before exposing it remotely.
+
+### Choose a local or remote database
+
+Set `NRA_DATABASE_URL` in the private `.env`. Existing installations must add this
+variable using their current credentials; the helper preserves existing files.
+Shell environment values override `.env`, following Docker Compose precedence.
+For a new manually configured installation, copy `.env.example` to `.env`, run
+`chmod 600 .env` and set `NRA_ADMIN_PASSWORD`. Its default URL selects the local
+Docker database; set `POSTGRES_PASSWORD` for that database or replace the URL for
+an external instance.
+
+For the optional local database, the URL password must match `POSTGRES_PASSWORD`:
+
+```dotenv
+POSTGRES_PASSWORD=REPLACE_WITH_GENERATED_PASSWORD
+NRA_DATABASE_URL=postgres://nra:REPLACE_WITH_GENERATED_PASSWORD@postgres:5432/nra?sslmode=disable
+```
+
+For a remote database, use the provider's hostname, database and URL-encoded
+credentials. For a certificate trusted by the system CA store, an example is:
+
+```dotenv
+NRA_DATABASE_URL=postgres://nra:URL_ENCODED_PASSWORD@db.example.net:5432/nra?sslmode=verify-full&sslrootcert=system
+```
+
+Provider-specific CA certificates need a read-only mount and the corresponding
+`sslrootcert` path in the URL. The database account must be able to run the schema
+migrations. Only the controller connects to PostgreSQL. `POSTGRES_PASSWORD` is
+needed only for the optional local container.
+
+To start only the controller against a configured database:
+
+```sh
+docker compose up -d --build controller
+```
+
+To start a local database manually first, use
+`docker compose up -d --wait postgres`. The `local-db` profile makes PostgreSQL
+optional; explicitly targeting `postgres` activates that service. The helper
+does this automatically for the local URL and can still start the sample agents.
+Changing the URL selects another database; migrate existing data separately if
+needed. An already running local database is preserved until explicitly stopped.
 
 ## Native development
 
