@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ type Incident struct {
 	ResolvedAt      *time.Time           `json:"resolved_at"`
 }
 
+var ErrIncidentNotResolved = errors.New("only resolved incidents can be deleted")
+
 const incidentColumns = "id, classification, title, severity, status, evidence, evidence_version, opened_at, updated_at, resolved_at"
 
 func scanIncident(row pgx.Row) (Incident, error) {
@@ -36,6 +39,37 @@ func scanIncident(row pgx.Row) (Incident, error) {
 
 func (s *Store) Incident(ctx context.Context, id string) (Incident, error) {
 	return scanIncident(s.Pool.QueryRow(ctx, "SELECT "+incidentColumns+" FROM incidents WHERE id = $1", id))
+}
+
+func (s *Store) DeleteIncidents(ctx context.Context, ids []string) error {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// Serialize the state check with reopening and correlation. Foreign keys
+	// delete the timeline, analyses and deliveries in the same transaction.
+	var count int
+	var resolved bool
+	if err = tx.QueryRow(ctx, `
+		SELECT count(*), COALESCE(bool_and(status = 'RESOLVED'), true) FROM (
+			SELECT status FROM incidents WHERE id = ANY($1) ORDER BY id FOR UPDATE
+		) AS selected_incidents`, ids).Scan(&count, &resolved); err != nil {
+		return err
+	}
+	if count != len(ids) {
+		return pgx.ErrNoRows
+	}
+	if !resolved {
+		return ErrIncidentNotResolved
+	}
+	if _, err = tx.Exec(ctx, "DELETE FROM incidents WHERE id = ANY($1)", ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) Incidents(ctx context.Context, status, search string, limit, offset int) ([]Incident, int, error) {

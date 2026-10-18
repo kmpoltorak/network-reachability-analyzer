@@ -87,15 +87,21 @@ test("endpoint checks produce evidence and an actionable incident", async ({
   await expect(
     dialog.getByText("CONNECTION REFUSED", { exact: true }),
   ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Delete incident" }),
+  ).toHaveCount(0);
+  await expect(dialog.locator(".timeline-event p")).toHaveText([
+    "POSSIBLE ENDPOINT FAILURE",
+  ]);
   await dialog
     .getByLabel("Note", { exact: true })
-    .fill("Investigated through the browser");
+    .fill("Investigated_through_the_browser");
   await dialog
     .getByRole("button", { name: "Acknowledge", exact: true })
     .click();
   await expect(dialog.getByText("ACKNOWLEDGED", { exact: true })).toBeVisible();
   await expect(
-    dialog.getByText("Investigated through the browser", { exact: true }),
+    dialog.getByText("Investigated_through_the_browser", { exact: true }),
   ).toBeVisible();
   page.once("dialog", (confirmation) => confirmation.accept());
   await dialog.getByRole("button", { name: "Resolve", exact: true }).click();
@@ -109,6 +115,32 @@ test("endpoint checks produce evidence and an actionable incident", async ({
   page.once("dialog", (confirmation) => confirmation.accept());
   await page.getByRole("button", { name: "delete", exact: true }).click();
   await expect(row).toHaveCount(0);
+
+  // Remove the monitored target first so ongoing failures cannot immediately
+  // create a new incident while testing permanent history deletion.
+  await navigation
+    .getByRole("button", { name: "Incidents", exact: true })
+    .click();
+  await page.getByLabel("Search incidents").fill(name);
+  const incidentButton = page.getByRole("button", {
+    name: `${name}: DOWN`,
+    exact: true,
+  });
+  await incidentButton.click();
+  await expect(
+    dialog.getByRole("button", { name: "Delete incident", exact: true }),
+  ).toBeVisible();
+  page.once("dialog", (confirmation) => confirmation.dismiss());
+  await dialog
+    .getByRole("button", { name: "Delete incident", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  page.once("dialog", (confirmation) => confirmation.accept());
+  await dialog
+    .getByRole("button", { name: "Delete incident", exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  await expect(incidentButton).toHaveCount(0);
 });
 
 test("invalid imports show validation errors before applying", async ({
@@ -151,4 +183,83 @@ test("a viewer sees monitoring data without inventory write controls", async ({
   await expect(page.getByRole("button", { name: "Bulk import" })).toHaveCount(
     0,
   );
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Incidents", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Resolved fixture incident", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Delete incident" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: "Operator actions" }),
+  ).toHaveCount(0);
+});
+
+test("operators can reopen resolved incidents but cannot delete them", async ({
+  page,
+}) => {
+  await signIn(page, "browser-operator", "operator-test-password");
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Incidents", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Resolved fixture incident", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("button", { name: "Reopen", exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Delete incident" }),
+  ).toHaveCount(0);
+});
+
+test("administrators can select and bulk delete resolved incidents", async ({
+  page,
+}, info) => {
+  await signIn(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Incidents", exact: true })
+    .click();
+  await page.getByLabel("Search incidents").fill(`Bulk ${info.project.name}`);
+  const selectAll = page.getByRole("checkbox", {
+    name: "Select all resolved incidents on this page",
+  });
+  await selectAll.check();
+  await expect(
+    page.getByRole("button", { name: "Delete selected (2)", exact: true }),
+  ).toBeEnabled();
+  await page
+    .getByRole("checkbox", {
+      name: `Select Bulk ${info.project.name} one`,
+      exact: true,
+    })
+    .uncheck();
+  await expect(
+    page.getByRole("button", { name: "Delete selected (1)", exact: true }),
+  ).toBeEnabled();
+  await selectAll.check();
+  page.once("dialog", (confirmation) => confirmation.dismiss());
+  await page
+    .getByRole("button", { name: "Delete selected (2)", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: `Bulk ${info.project.name} one`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  page.once("dialog", (confirmation) => confirmation.accept());
+  await page
+    .getByRole("button", { name: "Delete selected (2)", exact: true })
+    .click();
+  await expect(
+    page.getByText("No matching incidents.", { exact: true }),
+  ).toBeVisible();
+  await expect(selectAll).toBeDisabled();
 });

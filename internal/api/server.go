@@ -86,6 +86,8 @@ func (s *Server) Handler(frontend http.Handler) http.Handler {
 	mux.HandleFunc("POST /api/v1/agent/results", s.agent(s.ingest))
 	mux.HandleFunc("GET /api/v1/incidents", s.operator("viewer", s.incidents))
 	mux.HandleFunc("GET /api/v1/incidents/{id}", s.operator("viewer", s.incident))
+	mux.HandleFunc("DELETE /api/v1/incidents/{id}", s.operator("admin", s.deleteIncident))
+	mux.HandleFunc("POST /api/v1/incidents/bulk-delete", s.operator("admin", s.bulkDeleteIncidents))
 	mux.HandleFunc("GET /api/v1/incidents/{id}/timeline", s.operator("viewer", s.timeline))
 	mux.HandleFunc("POST /api/v1/incidents/{id}/actions", s.operator("operator", s.incidentAction))
 	for _, name := range []string{"groups", "policies", "alert_rules", "destinations", "maintenance"} {

@@ -226,6 +226,17 @@ recovery notification; notifications already queued can still be delivered.
 Agent and shared-network incidents have independent lifecycles and are not closed
 by deleting a sampled endpoint. Missing or stale observations do not imply recovery.
 
+Administrators can permanently delete a `RESOLVED` incident from its detail view,
+or select resolved rows (including the current page) and delete them together,
+after confirmation. The API provides `DELETE /api/v1/incidents/{id}` and
+`POST /api/v1/incidents/bulk-delete` with `{"ids":["incident-id"]}` for 1..1000
+IDs, a valid session and CSRF token. Bulk deletion is atomic: a missing ID or an
+active incident rejects the whole selection. The API rejects active incidents
+with 409 and other operator roles with 403. Deletion removes its timeline, AI analyses and delivery records;
+requests or notifications already being sent cannot be recalled. A continuing
+fault can create a new incident. GUI classification labels, including automatic
+timeline entries, use spaces; API classification identifiers retain underscores.
+
 AI is optional and advisory. Configure a compatible `/v1` API base or an
 Ollama server, select a model and supply `NRA_LLM_API_KEY` when needed. No LLM
 credentials are needed for normal monitoring or alerts. Model output cannot change

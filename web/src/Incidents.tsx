@@ -17,14 +17,22 @@ interface Event {
   at: string;
 }
 
+function confirmDeletion(count: number) {
+  return confirm(
+    `Permanently delete ${count} resolved incident(s), their timelines, AI analyses and delivery history? This cannot be undone. An ongoing fault can create a new incident.`,
+  );
+}
+
 function Detail({
   id,
   close,
   writable,
+  admin,
 }: {
   id: string;
   close: () => void;
   writable: boolean;
+  admin: boolean;
 }) {
   const incident = useResource<Incident>(`/incidents/${id}`);
   const timeline = useResource<{ items: Event[] }>(`/incidents/${id}/timeline`);
@@ -33,6 +41,7 @@ function Detail({
   );
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const action = async (action: string) => {
     if (action === "resolve" && !confirm("Resolve this incident manually?"))
       return;
@@ -127,6 +136,27 @@ function Detail({
                   <button onClick={() => void action("reopen")}>Reopen</button>
                 )}
               </div>
+              {admin && i.status === "RESOLVED" && (
+                <button
+                  className="danger"
+                  disabled={deleting}
+                  onClick={async () => {
+                    if (!confirmDeletion(1)) return;
+                    setDeleting(true);
+                    try {
+                      await api(`/incidents/${id}`, "DELETE");
+                      close();
+                    } catch (error) {
+                      setError(String(error));
+                      incident.refresh();
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
+                >
+                  {deleting ? "Deleting…" : "Delete incident"}
+                </button>
+              )}
             </section>
           )}
           <section className="panel inset">
@@ -225,7 +255,12 @@ function Detail({
               <strong>
                 {event.kind} · {event.actor}
               </strong>
-              <p>{event.note}</p>
+              <p>
+                {event.actor === "correlation" &&
+                ["OPENED", "REOPENED", "EVIDENCE_CHANGED"].includes(event.kind)
+                  ? event.note.replaceAll("_", " ")
+                  : event.note}
+              </p>
             </article>
           ))}
         </>
@@ -234,13 +269,27 @@ function Detail({
   );
 }
 
-export function Incidents({ writable }: { writable: boolean }) {
+export function Incidents({
+  writable,
+  admin,
+}: {
+  writable: boolean;
+  admin: boolean;
+}) {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string>();
+  const [marked, setMarked] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
   const query = new URLSearchParams({ status, search, offset: String(offset) });
   const resource = useResource<Page<Incident>>(`/incidents?${query}`);
+  const eligible =
+    resource.data?.items.filter((i) => i.status === "RESOLVED") ?? [];
+  const selectedIDs = eligible
+    .filter((i) => marked.includes(i.id))
+    .map((i) => i.id);
   return (
     <>
       <p className="muted">
@@ -254,6 +303,7 @@ export function Incidents({ writable }: { writable: boolean }) {
           onChange={(e) => {
             setSearch(e.target.value);
             setOffset(0);
+            setMarked([]);
           }}
         />
         <select
@@ -262,6 +312,7 @@ export function Incidents({ writable }: { writable: boolean }) {
           onChange={(e) => {
             setStatus(e.target.value);
             setOffset(0);
+            setMarked([]);
           }}
         >
           <option value="">All states</option>
@@ -269,12 +320,55 @@ export function Incidents({ writable }: { writable: boolean }) {
             <option key={value}>{value}</option>
           ))}
         </select>
+        {admin && (
+          <button
+            className="danger"
+            disabled={deleting || selectedIDs.length === 0}
+            onClick={async () => {
+              if (!confirmDeletion(selectedIDs.length)) return;
+              setDeleting(true);
+              setError("");
+              try {
+                await api("/incidents/bulk-delete", "POST", {
+                  ids: selectedIDs,
+                });
+                setMarked([]);
+                setOffset(0);
+              } catch (error) {
+                setError(String(error));
+              } finally {
+                setDeleting(false);
+                resource.refresh();
+              }
+            }}
+          >
+            Delete selected ({selectedIDs.length})
+          </button>
+        )}
       </div>
-      <Feedback error={resource.error} loading={resource.loading} />
+      <Feedback error={error || resource.error} loading={resource.loading} />
       <section className="panel table-scroll">
         <table>
           <thead>
             <tr>
+              {admin && (
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all resolved incidents on this page"
+                    disabled={deleting || eligible.length === 0}
+                    checked={
+                      eligible.length > 0 &&
+                      selectedIDs.length === eligible.length
+                    }
+                    onChange={(e) =>
+                      setMarked(
+                        e.target.checked ? eligible.map((i) => i.id) : [],
+                      )
+                    }
+                  />
+                </th>
+              )}
               <th>Incident</th>
               <th>Severity</th>
               <th>State</th>
@@ -285,6 +379,23 @@ export function Incidents({ writable }: { writable: boolean }) {
           <tbody>
             {resource.data?.items.map((i) => (
               <tr key={i.id}>
+                {admin && (
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${i.title}`}
+                      disabled={deleting || i.status !== "RESOLVED"}
+                      checked={selectedIDs.includes(i.id)}
+                      onChange={(e) =>
+                        setMarked(
+                          e.target.checked
+                            ? [...marked, i.id]
+                            : marked.filter((id) => id !== i.id),
+                        )
+                      }
+                    />
+                  </td>
+                )}
                 <td>
                   <button
                     className="text-button"
@@ -318,7 +429,10 @@ export function Incidents({ writable }: { writable: boolean }) {
       <Pagination
         total={resource.data?.total ?? 0}
         offset={offset}
-        setOffset={setOffset}
+        setOffset={(value) => {
+          setOffset(value);
+          setMarked([]);
+        }}
       />
       {selected && (
         <Detail
@@ -328,6 +442,7 @@ export function Incidents({ writable }: { writable: boolean }) {
             resource.refresh();
           }}
           writable={writable}
+          admin={admin}
         />
       )}
     </>

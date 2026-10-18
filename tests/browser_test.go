@@ -13,6 +13,7 @@ import (
 
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/agent"
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/controller"
+	"github.com/kmpoltorak/network-reachability-analyzer/internal/correlation"
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/model"
 	"github.com/kmpoltorak/network-reachability-analyzer/internal/storage"
 )
@@ -37,6 +38,27 @@ func TestBrowserWorkflows(t *testing.T) {
 	}
 	if err := store.PutOperator(ctx, storage.Operator{ID: "browser-viewer", Username: "browser-viewer", Role: "viewer"}, "viewer-test-password"); err != nil {
 		t.Fatal(err)
+	}
+	if err := store.PutOperator(ctx, storage.Operator{ID: "browser-operator", Username: "browser-operator", Role: "operator"}, "operator-test-password"); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{
+		"Resolved fixture incident", "Bulk desktop one", "Bulk desktop two",
+		"Bulk mobile one", "Bulk mobile two",
+	} {
+		if err := store.UpsertIncident(ctx, correlation.Candidate{
+			Fingerprint: "browser/" + title, Title: title, Severity: "warning",
+			Classification: "POSSIBLE_ENDPOINT_FAILURE", Evidence: correlation.Evidence{EndpointIDs: []string{}, AgentIDs: []string{}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		incidents, _, err := store.Incidents(ctx, "OPEN", title, 1, 0)
+		if err != nil || len(incidents) != 1 {
+			t.Fatalf("resolved incident fixture: %+v, %v", incidents, err)
+		}
+		if err = store.IncidentAction(ctx, incidents[0].ID, "resolve", "browser fixture", "operator"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	staleToken, err := store.Provision(ctx, model.Agent{Name: "Stale fixture agent", Region: "east", Capacity: 1})
 	if err != nil {

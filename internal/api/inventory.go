@@ -208,6 +208,37 @@ func (s *Server) incident(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, i)
 }
 
+func (s *Server) deleteIncident(w http.ResponseWriter, r *http.Request) {
+	s.deleteIncidents(w, r, []string{r.PathValue("id")})
+}
+
+func (s *Server) bulkDeleteIncidents(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		IDs []string `json:"ids"`
+	}
+	if !decode(w, r, &input) {
+		return
+	}
+	if len(input.IDs) == 0 || len(input.IDs) > 1000 {
+		problem(w, http.StatusBadRequest, "select 1..1000 incidents")
+		return
+	}
+	s.deleteIncidents(w, r, input.IDs)
+}
+
+func (s *Server) deleteIncidents(w http.ResponseWriter, r *http.Request, ids []string) {
+	err := s.Store.DeleteIncidents(r.Context(), ids)
+	if errors.Is(err, storage.ErrIncidentNotResolved) {
+		problem(w, http.StatusConflict, err.Error())
+		return
+	}
+	if err != nil {
+		s.failure(w, err)
+		return
+	}
+	respond(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (s *Server) timeline(w http.ResponseWriter, r *http.Request) {
 	limit, offset := page(r)
 	items, err := s.Store.Timeline(r.Context(), r.PathValue("id"), limit, offset)

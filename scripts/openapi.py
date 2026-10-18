@@ -86,6 +86,8 @@ routes = [
     ("POST", "/agent/results", "Idempotently ingest 1..512 results, independent of scheduler batch size; 409 fences expired leases", schema({"results": {"type": "array", "minItems": 1, "maxItems": 512, "items": {"$ref": "#/components/schemas/Result"}}}), "agent"),
     ("GET", "/incidents", "Search and page incident history", None, "viewer"),
     ("GET", "/incidents/{id}", "Incident details and supporting evidence", None, "viewer"),
+    ("DELETE", "/incidents/{id}", "Permanently delete a RESOLVED incident and its timeline, analyses and deliveries; 409 if active", None, "admin"),
+    ("POST", "/incidents/bulk-delete", "Atomically delete 1..1000 selected RESOLVED incidents; 404 if any missing, 409 if any active", schema({"ids": {"type": "array", "items": text, "minItems": 1, "maxItems": 1000}}, ["ids"]), "admin"),
     ("GET", "/incidents/{id}/timeline", "Paginated evidence and operator timeline", None, "viewer"),
     ("POST", "/incidents/{id}/actions", "Acknowledge, note, resolve or reopen", schema({"action": text, "note": text}), "operator"),
     ("GET", "/incidents/{id}/analyses", "Paginated advisory analysis history", None, "viewer"),

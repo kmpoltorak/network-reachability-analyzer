@@ -1775,6 +1775,133 @@
             }
           }
         ]
+      },
+      "delete": {
+        "summary": "Permanently delete a RESOLVED incident and its timeline, analyses and deliveries; 409 if active",
+        "description": "Required role: admin",
+        "security": [
+          {
+            "operatorSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation; JSON object or paginated collection"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Role or CSRF check failed"
+          },
+          "404": {
+            "description": "Record not found"
+          },
+          "409": {
+            "description": "Conflict, dependency in use or fenced lease"
+          },
+          "429": {
+            "description": "Rate limit, analysis cooldown or queue limit"
+          },
+          "500": {
+            "description": "Operation failed; details are not exposed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/incidents/bulk-delete": {
+      "post": {
+        "summary": "Atomically delete 1..1000 selected RESOLVED incidents; 404 if any missing, 409 if any active",
+        "description": "Required role: admin",
+        "security": [
+          {
+            "operatorSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation; JSON object or paginated collection"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Role or CSRF check failed"
+          },
+          "404": {
+            "description": "Record not found"
+          },
+          "409": {
+            "description": "Conflict, dependency in use or fenced lease"
+          },
+          "429": {
+            "description": "Rate limit, analysis cooldown or queue limit"
+          },
+          "500": {
+            "description": "Operation failed; details are not exposed"
+          },
+          "415": {
+            "description": "Content-Type must be application/json"
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/incidents/{id}/timeline": {

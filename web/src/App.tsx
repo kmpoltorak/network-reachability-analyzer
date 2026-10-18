@@ -100,7 +100,7 @@ export function App() {
       content = <Agents admin={admin} />;
       break;
     case "Incidents":
-      content = <Incidents writable={writable} />;
+      content = <Incidents writable={writable} admin={admin} />;
       break;
     case "Settings":
       content = <Settings admin={admin} />;
