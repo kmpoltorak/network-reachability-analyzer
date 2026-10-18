@@ -174,6 +174,7 @@ Configure notification destinations and rules in the UI. Slack secret URLs use
 `url_env`; tokens/passwords use `secret_env`, referencing `NRA_NOTIFY_*` variables.
 SMTP requires STARTTLS. Rules route by severity, classification, labels, group and
 region. Unchanged evidence is deduplicated; recovery can trigger a separate message.
+The per-destination admission cap also applies when deferred notifications resume.
 See [notification configuration](docs/operations.md#notifications).
 
 ## Tests and capacity
