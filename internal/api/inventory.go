@@ -54,12 +54,12 @@ func (s *Server) putEndpoint(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteEndpoint(w http.ResponseWriter, r *http.Request) {
-	tag, err := s.Store.Pool.Exec(r.Context(), "DELETE FROM endpoints WHERE id = $1", r.PathValue("id"))
+	deleted, err := s.Store.DeleteEndpoints(r.Context(), []string{r.PathValue("id")})
 	if err != nil {
 		s.failure(w, err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
+	if deleted == 0 {
 		s.failure(w, pgx.ErrNoRows)
 		return
 	}
@@ -81,7 +81,7 @@ func (s *Server) bulkEndpoints(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch input.Action {
 	case "delete":
-		_, err = s.Store.Pool.Exec(r.Context(), "DELETE FROM endpoints WHERE id = ANY($1)", input.IDs)
+		_, err = s.Store.DeleteEndpoints(r.Context(), input.IDs)
 	case "enable", "disable":
 		_, err = s.Store.Pool.Exec(r.Context(), `
 			UPDATE endpoints SET enabled = $2, config = jsonb_set(config, '{enabled}', to_jsonb($2::boolean))

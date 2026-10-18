@@ -732,7 +732,7 @@
         }
       },
       "delete": {
-        "summary": "Delete endpoint and dependent observations",
+        "summary": "Delete endpoint and resolve its endpoint incident",
         "description": "Required role: operator",
         "security": [
           {
@@ -787,7 +787,7 @@
     },
     "/api/v1/endpoints/bulk": {
       "post": {
-        "summary": "Bulk enable, disable or delete",
+        "summary": "Bulk enable, disable or delete; deletion resolves endpoint incidents",
         "description": "Required role: operator",
         "security": [
           {

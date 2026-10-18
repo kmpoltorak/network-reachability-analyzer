@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -65,6 +66,18 @@ func (s *Store) UpsertIncident(ctx context.Context, candidate correlation.Candid
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if endpointID, ok := strings.CutPrefix(candidate.Fingerprint, "endpoint/"); ok {
+		// Fence a correlation snapshot against deletion. Inventory locks targets
+		// before incidents too, so an old snapshot cannot recreate an orphan.
+		var id string
+		err = tx.QueryRow(ctx, "SELECT id FROM endpoints WHERE id = $1 FOR SHARE", endpointID).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 	// The fingerprint lock also serializes the first insertion across replicas.
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", candidate.Fingerprint); err != nil {
 		return err
@@ -139,6 +152,10 @@ func (s *Store) IncidentAction(ctx context.Context, id, action, note, actor stri
 		}
 		_, err = tx.Exec(ctx, "UPDATE incidents SET status = 'ACKNOWLEDGED', updated_at = now() WHERE id = $1", id)
 	case "resolve":
+		// A recovery snapshot may finish after inventory already retired it.
+		if status == "RESOLVED" && actor == "correlation" {
+			return nil
+		}
 		_, err = tx.Exec(ctx, "UPDATE incidents SET status = 'RESOLVED', resolved_at = now(), updated_at = now(), manual_resolution = $2 WHERE id = $1", id, actor != "correlation")
 	case "reopen":
 		_, err = tx.Exec(ctx, "UPDATE incidents SET status = 'OPEN', resolved_at = NULL, manual_resolution = false, updated_at = now(), evidence_version = evidence_version + 1 WHERE id = $1", id)

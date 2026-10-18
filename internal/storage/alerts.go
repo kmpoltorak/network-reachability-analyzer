@@ -14,6 +14,10 @@ import (
 )
 
 func (s *Store) EvaluateAlerts(ctx context.Context) error {
+	// Repair a bounded batch from older versions before routing notifications.
+	if _, err := s.Pool.Exec(ctx, retireDeletedEndpointIncidents, nil, 100); err != nil {
+		return err
+	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -39,7 +43,12 @@ func (s *Store) EvaluateAlerts(ctx context.Context) error {
 		}
 		windows[entity.ID] = window
 	}
-	rows, err := tx.Query(ctx, "SELECT "+incidentColumns+" FROM incidents ORDER BY alert_evaluated_at, id LIMIT 100 FOR UPDATE SKIP LOCKED")
+	// Deleted endpoint incidents remain in history, but must never produce a
+	// recovery alert (or another problem alert while repair catches up).
+	rows, err := tx.Query(ctx, "SELECT "+incidentColumns+` FROM incidents
+		WHERE fingerprint NOT LIKE 'endpoint/%'
+		OR EXISTS (SELECT 1 FROM endpoints e WHERE e.id = substring(incidents.fingerprint FROM 10))
+		ORDER BY alert_evaluated_at, id LIMIT 100 FOR UPDATE SKIP LOCKED`)
 	if err != nil {
 		return err
 	}

@@ -218,7 +218,15 @@ Examples of deterministic hypotheses:
 - Multiple targets fail in one domain: possible shared-network failure with sampled evidence.
 
 The incident UI shows supporting observations, contradictions, timeline, notes and
-actions. AI is optional and advisory. Configure a compatible `/v1` API base or an
+actions. Deleting an endpoint, individually or in bulk, resolves its endpoint
+incident with the timeline reason `resolved due to endpoint deletion`. Evidence and
+incident history remain subject to retention. Older orphaned endpoint incidents
+are repaired in batches during alert evaluation. Deletion does not trigger a
+recovery notification; notifications already queued can still be delivered.
+Agent and shared-network incidents have independent lifecycles and are not closed
+by deleting a sampled endpoint. Missing or stale observations do not imply recovery.
+
+AI is optional and advisory. Configure a compatible `/v1` API base or an
 Ollama server, select a model and supply `NRA_LLM_API_KEY` when needed. No LLM
 credentials are needed for normal monitoring or alerts. Model output cannot change
 monitoring facts, execute commands or perform remediation.
