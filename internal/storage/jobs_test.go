@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,5 +158,98 @@ func TestAnalysisQueueBudgetsAndProviderOutage(t *testing.T) {
 	got, err := s.Incident(ctx, incident.ID)
 	if err != nil || got.Status != "OPEN" || got.Classification != incident.Classification {
 		t.Fatal("AI outage changed deterministic incident state")
+	}
+}
+
+func TestDeferredNotificationsRespectAdmissionLimit(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	var delivered atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		delivered.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	if err := s.PutEntity(ctx, "destinations", "webhook", alerts.Destination{Name: "Local receiver", Kind: "webhook", URL: server.URL}); err != nil {
+		t.Fatal(err)
+	}
+	window := alerts.Maintenance{Name: "Deferred wave", StartsAt: time.Now().Add(-time.Hour), EndsAt: time.Now().Add(time.Hour)}
+	if err := s.PutEntity(ctx, "maintenance", "window", window); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutEntity(ctx, "alert_rules", "rule", alerts.Rule{
+		Name: "Deferred failures", Enabled: true, Destinations: []string{"webhook"},
+		CooldownSeconds: 300, MaintenanceIDs: []string{"window"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 50 {
+		evidence := correlation.Evidence{Facts: []string{"fixture failure"}}
+		evidence.Sign()
+		if err := s.UpsertIncident(ctx, correlation.Candidate{
+			Fingerprint: fmt.Sprintf("deferred-%d", i), Title: "Deferred fixture", Severity: "critical",
+			Classification: "POSSIBLE_ENDPOINT_FAILURE", Evidence: evidence,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.EvaluateAlerts(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Advance the stored maintenance/admission window without a minute-long
+	// sleep. Original record creation must remain available in delivery history.
+	if _, err := s.Pool.Exec(ctx, "UPDATE deliveries SET created_at = now() - interval '2 minutes', run_after = now() - interval '1 second'"); err != nil {
+		t.Fatal(err)
+	}
+	before, total, err := s.Deliveries(ctx, 100, 0)
+	if err != nil || total != 50 {
+		t.Fatalf("expected 50 deferred records: %d, %v", total, err)
+	}
+	created := map[string]time.Time{}
+	for _, delivery := range before {
+		if delivery.Status != "suppressed" {
+			t.Fatalf("maintenance did not defer delivery: %+v", delivery)
+		}
+		created[delivery.ID] = delivery.CreatedAt
+	}
+	window.EndsAt = time.Now().Add(-time.Minute)
+	if err := s.PutEntity(ctx, "maintenance", "window", window); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EvaluateAlerts(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		worked, err := s.DeliverOne(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !worked {
+			break
+		}
+	}
+	if delivered.Load() != 20 {
+		t.Fatalf("deferred wave bypassed destination limit: delivered %d, want 20", delivered.Load())
+	}
+	if err := s.EvaluateAlerts(ctx); err != nil {
+		t.Fatal(err)
+	}
+	after, _, err := s.Deliveries(ctx, 100, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	suppressed := 0
+	for _, delivery := range after {
+		if !delivery.CreatedAt.Equal(created[delivery.ID]) {
+			t.Fatal("re-admission rewrote original delivery history")
+		}
+		if delivery.Status == "suppressed" {
+			suppressed++
+		} else if delivery.Status != "sent" {
+			t.Fatalf("unexpected extra queued delivery: %+v", delivery)
+		}
+	}
+	if suppressed != 30 {
+		t.Fatalf("remaining backlog lost: %d deferred, want 30", suppressed)
 	}
 }
