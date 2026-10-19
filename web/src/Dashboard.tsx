@@ -75,15 +75,24 @@ export function Dashboard() {
         <p className="muted">
           Independent observations. Explainable decisions.
         </p>
-        <button onClick={summary.refresh}>Refresh</button>
+        <button
+          onClick={() => {
+            summary.refresh();
+            incidents.refresh();
+          }}
+        >
+          Refresh
+        </button>
       </div>
       <Feedback error={summary.error} loading={summary.loading} />
       {d && (
         <>
           <p className={`freshness ${summary.error ? "stale" : ""}`}>
             {summary.error ? "Stale data · last success " : "Updated "}
-            <Timestamp value={summary.updated?.toISOString()} /> · refreshes
-            every 10 seconds
+            <Timestamp value={summary.updated?.toISOString()} /> ·{" "}
+            {summary.interval
+              ? `refreshes every ${summary.interval} seconds`
+              : "automatic refresh off"}
           </p>
           <div className="stats-grid">
             {["UP", "DOWN", "PARTIAL", "UNKNOWN"].map((state) => (

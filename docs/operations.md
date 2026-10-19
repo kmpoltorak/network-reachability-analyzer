@@ -13,6 +13,15 @@ closing the form. Decimal AI cost estimates are accepted. The form saves the
 existing nested configuration structure; provider credentials, database URLs,
 bootstrap passwords and TLS private-key paths remain outside the editor.
 
+The GUI header's **Auto-refresh** setting is a local browser preference for all
+roles: Off, 5, 10, 30 or 60 seconds, initially 10. Monitoring views load data once
+when the setting changes and start the selected schedule; Off disables periodic
+reads. Controller and account settings remain on demand.
+Forms and filters stay open, and navigation or saved changes may still fetch
+data. No controller restart is required and agent monitoring intervals are
+unaffected. If browser storage is unavailable, the selection lasts for the
+current page session.
+
 Required: `NRA_DATABASE_URL` and a 12–72 byte `NRA_ADMIN_PASSWORD`. Other overrides
 use uppercase YAML names with `NRA_`: `NRA_BATCH_SIZE`, `NRA_LEASE_SECONDS`,
 `NRA_HISTORY_DAYS`, `NRA_LLM_COOLDOWN_SECONDS`, etc. See

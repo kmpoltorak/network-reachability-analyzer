@@ -1,5 +1,7 @@
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -8,7 +10,12 @@ import {
 } from "react";
 import { api } from "./api";
 
+export const refreshIntervals = [0, 5, 10, 30, 60];
+export const RefreshIntervalContext = createContext(10);
+
 export function useResource<T>(path: string, poll = true) {
+  const seconds = useContext(RefreshIntervalContext);
+  const interval = poll ? seconds : 0;
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -23,6 +30,7 @@ export function useResource<T>(path: string, poll = true) {
       running = true;
       try {
         const value = await api<T>(path, "GET", undefined, controller.signal);
+        if (controller.signal.aborted) return;
         setData(value);
         setError("");
         setUpdated(new Date());
@@ -35,13 +43,15 @@ export function useResource<T>(path: string, poll = true) {
     };
     setLoading(true);
     void load();
-    const timer = poll ? setInterval(() => void load(), 10000) : undefined;
+    const timer = interval
+      ? setInterval(() => void load(), interval * 1000)
+      : undefined;
     return () => {
       controller.abort();
       clearInterval(timer);
     };
-  }, [path, revision, poll]);
-  return { data, error, loading, updated, refresh };
+  }, [path, revision, interval]);
+  return { data, error, loading, updated, refresh, interval };
 }
 
 export function Status({ value }: { value: string }) {

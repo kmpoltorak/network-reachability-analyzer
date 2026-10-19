@@ -881,3 +881,24 @@ dd {
   overflow-wrap: anywhere;
   font-size: 0.85rem;
 }
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.page-header h1 {
+  margin-bottom: 0;
+}
+
+.refresh-control {
+  min-width: 11rem;
+  max-width: 100%;
+}
+
+.refresh-control > label {
+  margin: 0 0 0.4rem;
+}

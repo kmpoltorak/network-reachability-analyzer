@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 
 async function signIn(
   page: Page,
@@ -168,7 +168,7 @@ test("configuration fields provide accessible help and preserve controller and A
   ).toBeVisible();
 });
 
-test("agent health follows the controller configuration and sign out is reachable", async ({
+test("agent health, refresh preferences and sign out work without losing form drafts", async ({
   page,
 }, info) => {
   await signIn(page);
@@ -190,6 +190,76 @@ test("agent health follows the controller configuration and sign out is reachabl
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("agents.png"),
+    fullPage: true,
+  });
+  const interval = page.getByLabel("Auto-refresh", { exact: true });
+  await expect(interval).toHaveValue("10");
+  const agentRead = (response: Response) =>
+    response.request().method() === "GET" &&
+    response.url().includes("/api/v1/agents?");
+  const firstRead = page.waitForResponse(agentRead);
+  await interval.selectOption("5");
+  await firstRead;
+  await page.waitForResponse(agentRead, { timeout: 12000 });
+  const offRead = page.waitForResponse(agentRead);
+  await interval.selectOption("0");
+  await offRead;
+  await expect(
+    page.waitForResponse(agentRead, { timeout: 6000 }),
+  ).rejects.toThrow(/Timeout/);
+
+  const navigation = page.getByRole("navigation");
+  const waitForOverview = () =>
+    Promise.all([
+      page.waitForResponse((response) =>
+        response.url().endsWith("/api/v1/dashboard"),
+      ),
+      page.waitForResponse((response) =>
+        response.url().includes("/api/v1/incidents?"),
+      ),
+    ]);
+  const overviewLoaded = waitForOverview();
+  await navigation
+    .getByRole("button", { name: "Overview", exact: true })
+    .click();
+  await overviewLoaded;
+  await expect(page.getByText(/automatic refresh off/)).toBeVisible();
+  const overviewRefreshed = waitForOverview();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await overviewRefreshed;
+
+  await navigation
+    .getByRole("button", { name: "Endpoints", exact: true })
+    .click();
+  const filter = page.getByLabel("Search endpoints", { exact: true });
+  const search = `Refresh draft ${info.project.name}`;
+  const endpointRead = (response: Response) =>
+    response.url().includes("/api/v1/endpoints?") &&
+    new URL(response.url()).searchParams.get("search") === search;
+  const filteredRead = page.waitForResponse(endpointRead);
+  await filter.fill(search);
+  await filteredRead;
+  const initialRead = page.waitForResponse(endpointRead);
+  await interval.selectOption("5");
+  await initialRead;
+  const periodicRead = page.waitForResponse(endpointRead, { timeout: 12000 });
+  await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Display name", { exact: true })
+    .fill("Unsaved endpoint");
+  await periodicRead;
+  await expect(dialog.getByLabel("Display name", { exact: true })).toHaveValue(
+    "Unsaved endpoint",
+  );
+  await expect(filter).toHaveValue(search);
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await interval.selectOption("30");
+  await page.reload();
+  await expect(interval).toHaveValue("30");
+  await expect(page.getByText(/refreshes every 30 seconds/)).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("refresh-preferences.png"),
     fullPage: true,
   });
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -487,6 +557,10 @@ test("a viewer sees monitoring data without inventory write controls", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Endpoints" }),
   ).toBeVisible();
+  await page.getByLabel("Auto-refresh", { exact: true }).selectOption("0");
+  await expect(page.getByLabel("Auto-refresh", { exact: true })).toHaveValue(
+    "0",
+  );
   await expect(page.getByRole("button", { name: "Add endpoint" })).toHaveCount(
     0,
   );
@@ -512,6 +586,10 @@ test("operators can reopen resolved incidents but cannot delete them", async ({
   page,
 }) => {
   await signIn(page, "browser-operator", "operator-test-password");
+  await page.getByLabel("Auto-refresh", { exact: true }).selectOption("60");
+  await expect(page.getByLabel("Auto-refresh", { exact: true })).toHaveValue(
+    "60",
+  );
   await page
     .getByRole("navigation")
     .getByRole("button", { name: "Incidents", exact: true })

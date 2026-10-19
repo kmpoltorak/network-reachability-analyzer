@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, type Session } from "./api";
-import { Feedback } from "./components";
+import {
+  Feedback,
+  RefreshIntervalContext,
+  refreshIntervals,
+} from "./components";
 import { Dashboard } from "./Dashboard";
 import { Endpoints } from "./Endpoints";
 import { Agents } from "./Agents";
@@ -27,6 +31,16 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState("Overview");
+  const [refreshSeconds, setRefreshSeconds] = useState(() => {
+    try {
+      const saved = localStorage.getItem("nra.refreshSeconds");
+      return (
+        refreshIntervals.find((seconds) => String(seconds) === saved) ?? 10
+      );
+    } catch {
+      return 10;
+    }
+  });
   useEffect(() => {
     api<Session>("/auth/me")
       .then(setSession)
@@ -156,12 +170,38 @@ export function App() {
         </div>
       </aside>
       <main>
-        <header>
-          <p className="eyebrow">NETWORK OPERATIONS</p>
-          <h1>{page}</h1>
+        <header className="page-header">
+          <div>
+            <p className="eyebrow">NETWORK OPERATIONS</p>
+            <h1>{page}</h1>
+          </div>
+          <div className="refresh-control">
+            <label htmlFor="refresh-interval">Auto-refresh</label>
+            <select
+              id="refresh-interval"
+              value={refreshSeconds}
+              onChange={(event) => {
+                const seconds = Number(event.target.value);
+                setRefreshSeconds(seconds);
+                try {
+                  localStorage.setItem("nra.refreshSeconds", String(seconds));
+                } catch {
+                  // Storage can be disabled; keep the preference for this session.
+                }
+              }}
+            >
+              {refreshIntervals.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds ? `Every ${seconds} seconds` : "Off"}
+                </option>
+              ))}
+            </select>
+          </div>
         </header>
         <Feedback error={error} />
-        {content}
+        <RefreshIntervalContext.Provider value={refreshSeconds}>
+          {content}
+        </RefreshIntervalContext.Provider>
       </main>
     </div>
   );

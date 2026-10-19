@@ -133,13 +133,21 @@ For localhost development only, set `NRA_SECURE_COOKIES=false`.
 Build the frontend before Go: its assets are embedded into the controller.
 Vite development mode proxies the API to `127.0.0.1:8080`.
 
-Configuration fields have a `?` help button describing their purpose, units and
+Configuration form fields have a `?` help button describing their purpose, units and
 relevant constraints. Hover or focus it for help, or click/tap to keep it open;
 Escape, moving focus away or clicking elsewhere closes it. Administrators edit
 controller and AI settings as individual fields in **Settings → Edit settings**.
 These changes apply after controller restart; environment values take precedence.
 Secret values remain in the environment. Structured label and escalation values
 use JSON fields with their own help text.
+
+**Auto-refresh** in the header selects Off, 5, 10, 30 or 60 seconds for data in the
+current view. The default is 10 seconds. It applies immediately, preserves open
+forms and filters, and is remembered in this browser when local storage is
+available. It does not change agent check intervals. Monitoring views load data
+once when the setting changes; Off then stops periodic refresh. Navigation, saved
+changes and the dashboard's Refresh button can still load data. Controller and
+account settings are loaded on demand rather than polled.
 
 ## Agent provisioning
 
