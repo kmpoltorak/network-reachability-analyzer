@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { api, type Session } from "./api";
 import {
   Feedback,
@@ -26,6 +26,8 @@ const pages = [
   "Settings",
 ];
 
+const themes = ["light", "dark", "system"];
+
 export function App() {
   const [session, setSession] = useState<Session>();
   const [ready, setReady] = useState(false);
@@ -41,6 +43,18 @@ export function App() {
       return 10;
     }
   });
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem("nra.theme");
+      return themes.find((value) => value === saved) ?? "system";
+    } catch {
+      return "system";
+    }
+  });
+  useLayoutEffect(() => {
+    // Apply the saved choice before painting the React interface.
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
   useEffect(() => {
     api<Session>("/auth/me")
       .then(setSession)
@@ -175,27 +189,51 @@ export function App() {
             <p className="eyebrow">NETWORK OPERATIONS</p>
             <h1>{page}</h1>
           </div>
-          <div className="refresh-control">
-            <label htmlFor="refresh-interval">Auto-refresh</label>
-            <select
-              id="refresh-interval"
-              value={refreshSeconds}
-              onChange={(event) => {
-                const seconds = Number(event.target.value);
-                setRefreshSeconds(seconds);
-                try {
-                  localStorage.setItem("nra.refreshSeconds", String(seconds));
-                } catch {
-                  // Storage can be disabled; keep the preference for this session.
-                }
-              }}
-            >
-              {refreshIntervals.map((seconds) => (
-                <option key={seconds} value={seconds}>
-                  {seconds ? `Every ${seconds} seconds` : "Off"}
-                </option>
-              ))}
-            </select>
+          <div className="display-controls">
+            <div className="display-control refresh-control">
+              <label htmlFor="refresh-interval">Auto-refresh</label>
+              <select
+                id="refresh-interval"
+                value={refreshSeconds}
+                onChange={(event) => {
+                  const seconds = Number(event.target.value);
+                  setRefreshSeconds(seconds);
+                  try {
+                    localStorage.setItem("nra.refreshSeconds", String(seconds));
+                  } catch {
+                    // Storage can be disabled; keep the preference for this session.
+                  }
+                }}
+              >
+                {refreshIntervals.map((seconds) => (
+                  <option key={seconds} value={seconds}>
+                    {seconds ? `Every ${seconds} seconds` : "Off"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="display-control">
+              <label htmlFor="dashboard-theme">Theme</label>
+              <select
+                id="dashboard-theme"
+                value={theme}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setTheme(value);
+                  try {
+                    localStorage.setItem("nra.theme", value);
+                  } catch {
+                    // Keep theme switching usable when persistent storage is blocked.
+                  }
+                }}
+              >
+                {themes.map((value) => (
+                  <option key={value} value={value}>
+                    {value[0].toUpperCase() + value.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </header>
         <Feedback error={error} />

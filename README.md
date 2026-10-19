@@ -149,6 +149,12 @@ once when the setting changes; Off then stops periodic refresh. Navigation, save
 changes and the dashboard's Refresh button can still load data. Controller and
 account settings are loaded on demand rather than polled.
 
+**Theme** offers Light, Dark and System, with System selected by default. System
+follows the operating system's appearance, including changes while the page is
+open. The preference is remembered in this browser when storage is available.
+Themes cover monitoring views, forms, status labels, charts and the login screen;
+switching preserves the current view, filters and draft forms.
+
 ## Agent provisioning
 
 Use **Agents → Provision agent** to set its name, region, network failure domain,

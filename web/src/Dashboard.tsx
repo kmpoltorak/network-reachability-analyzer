@@ -44,15 +44,15 @@ function Trend({
   return (
     <figure>
       <svg viewBox="0 0 600 160" role="img" aria-label={label}>
-        <line x1="20" y1="140" x2="580" y2="140" stroke="#dde5ed" />
-        <line x1="20" y1="80" x2="580" y2="80" stroke="#eef2f6" />
+        <line x1="20" y1="140" x2="580" y2="140" stroke="var(--border)" />
+        <line x1="20" y1="80" x2="580" y2="80" stroke="var(--line)" />
         <polyline
           points={points}
           fill="none"
-          stroke="#267e79"
+          stroke="var(--accent)"
           strokeWidth="3"
         />
-        <text x="22" y="18" fill="#677588" fontSize="12">
+        <text x="22" y="18" fill="var(--muted)" fontSize="12">
           {maximum.toFixed(1)} {unit}
         </text>
       </svg>

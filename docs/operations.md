@@ -22,6 +22,12 @@ data. No controller restart is required and agent monitoring intervals are
 unaffected. If browser storage is unavailable, the selection lasts for the
 current page session.
 
+**Theme** is another browser preference available to every role: Light, Dark or
+System (default). System follows the operating system immediately when its
+appearance changes. The palette also applies to dialogs, import fields, charts,
+status labels and the login card. Preferences are kept locally when storage is
+available; blocked storage keeps theme switching usable until the page reloads.
+
 Required: `NRA_DATABASE_URL` and a 12–72 byte `NRA_ADMIN_PASSWORD`. Other overrides
 use uppercase YAML names with `NRA_`: `NRA_BATCH_SIZE`, `NRA_LEASE_SECONDS`,
 `NRA_HISTORY_DAYS`, `NRA_LLM_COOLDOWN_SECONDS`, etc. See

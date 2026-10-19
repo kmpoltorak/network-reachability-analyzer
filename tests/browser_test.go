@@ -35,6 +35,13 @@ func TestBrowserWorkflows(t *testing.T) {
 	policy.IntervalSeconds, policy.TimeoutMS, policy.FreshnessSeconds = 2, 200, 30
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
+	// Synthetic history keeps both charts visible for native theme checks.
+	if _, err := store.Pool.Exec(ctx, `
+		INSERT INTO metric_samples(bucket, checks, successes, latency_us) VALUES
+		(date_trunc('minute', now()) - interval '2 minutes', 60, 59, 300000),
+		(date_trunc('minute', now()) - interval '1 minute', 120, 120, 900000)`); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.PutEntity(ctx, "policies", "default", policy); err != nil {
 		t.Fatal(err)
 	}

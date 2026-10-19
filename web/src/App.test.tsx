@@ -7,13 +7,15 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 test.each(["default", "invalid", "blocked"])(
-  "operator sees endpoint data and keeps usable refresh preferences with %s storage",
+  "operator sees endpoint data and keeps usable display preferences with %s storage",
   async (storage) => {
     if (storage === "invalid")
       localStorage.setItem("nra.refreshSeconds", "invalid");
+    if (storage === "invalid") localStorage.setItem("nra.theme", "invalid");
     if (storage === "blocked") {
       for (const method of ["getItem", "setItem"] as const) {
         vi.spyOn(Storage.prototype, method).mockImplementation(() => {
@@ -99,6 +101,16 @@ test.each(["default", "invalid", "blocked"])(
       screen.queryByRole("button", { name: "Help for Auto-refresh" }),
     ).toBeNull();
     expect(interval.value).toBe("10");
+    const theme = screen.getByLabelText("Theme", {
+      exact: true,
+    }) as HTMLSelectElement;
+    expect(theme.value).toBe("system");
+    expect(document.documentElement.dataset.theme).toBe("system");
+    expect(screen.queryByRole("button", { name: "Help for Theme" })).toBeNull();
+    fireEvent.change(theme, { target: { value: "dark" } });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    if (storage !== "blocked")
+      expect(localStorage.getItem("nra.theme")).toBe("dark");
     fireEvent.change(interval, { target: { value: "30" } });
     expect(interval.value).toBe("30");
     if (storage !== "blocked")
@@ -133,6 +145,13 @@ test.each(["default", "invalid", "blocked"])(
         }) as HTMLSelectElement
       ).value,
     ).toBe(storage === "blocked" ? "10" : "0");
+    expect(
+      (screen.getByLabelText("Theme", { exact: true }) as HTMLSelectElement)
+        .value,
+    ).toBe(storage === "blocked" ? "system" : "dark");
+    expect(document.documentElement.dataset.theme).toBe(
+      storage === "blocked" ? "system" : "dark",
+    );
   },
 );
 

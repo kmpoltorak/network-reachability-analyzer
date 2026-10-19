@@ -262,14 +262,113 @@ test("agent health, refresh preferences and sign out work without losing form dr
     path: info.outputPath("refresh-preferences.png"),
     fullPage: true,
   });
+  const theme = page.getByLabel("Theme", { exact: true });
+  const root = page.locator("html");
+  await expect(theme).toHaveValue("system");
+  await expect(
+    page.getByRole("button", { name: "Help for Auto-refresh" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Help for Theme" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("img", { name: "Checks per second, minute average" }),
+  ).toBeVisible();
+  const appearance = () =>
+    page.evaluate(() => {
+      const style = (selector: string) =>
+        getComputedStyle(document.querySelector(selector)!);
+      return {
+        page: style("html").backgroundColor,
+        text: style("html").color,
+        panel: style(".panel").backgroundColor,
+        control: style("#dashboard-theme").backgroundColor,
+        success: style(".status-up").backgroundColor,
+        chart: style("polyline").stroke,
+      };
+    });
+  await page.emulateMedia({ colorScheme: "light" });
+  const light = await appearance();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(async () => (await appearance()).page).not.toBe(light.page);
+  const dark = await appearance();
+  for (const key of Object.keys(light) as (keyof typeof light)[])
+    expect(dark[key]).not.toBe(light[key]);
+  await expect(theme).toHaveValue("system");
+  await theme.selectOption("light");
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await expect.poll(appearance).toEqual(light);
+  await page.screenshot({
+    path: info.outputPath("theme-light.png"),
+    fullPage: true,
+  });
+  await theme.selectOption("dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(appearance).toEqual(dark);
+  await page.screenshot({
+    path: info.outputPath("theme-dark.png"),
+    fullPage: true,
+  });
+  await page.reload();
+  await expect(theme).toHaveValue("dark");
+  await expect(
+    page.getByRole("img", { name: "Checks per second, minute average" }),
+  ).toBeVisible();
+  await expect.poll(appearance).toEqual(dark);
+
+  await theme.selectOption("system");
+  await navigation
+    .getByRole("button", { name: "Endpoints", exact: true })
+    .click();
+  await filter.fill(search);
+  await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
+  await dialog.getByLabel("Display name", { exact: true }).fill("Theme draft");
+  const lightDialog = await dialog.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => getComputedStyle(element).backgroundColor),
+    )
+    .not.toBe(lightDialog);
+  await expect(dialog.getByLabel("Display name", { exact: true })).toHaveValue(
+    "Theme draft",
+  );
+  await expect(filter).toHaveValue(search);
+  await expect(dialog).toHaveCSS("background-color", dark.panel);
+  const fieldHelp = dialog.getByRole("button", {
+    name: "Help for Hostname or IP address",
+    exact: true,
+  });
+  if (info.project.name === "mobile") await fieldHelp.tap();
+  else await fieldHelp.hover();
+  await expect(
+    dialog.getByRole("tooltip").filter({ hasText: "Authorized DNS name" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("theme-system-dialog.png"),
+    fullPage: true,
+  });
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await theme.selectOption("dark");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".login-card")).toHaveCSS(
+    "background-color",
+    dark.panel,
+  );
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".login-card")).toHaveCSS(
+    "background-color",
+    dark.panel,
+  );
 });
 
 test("endpoint checks produce evidence and an actionable incident", async ({
@@ -377,6 +476,7 @@ test("import files support dropping, keyboard selection, replacement and validat
 }, info) => {
   test.setTimeout(90000);
   await signIn(page);
+  await page.getByLabel("Theme", { exact: true }).selectOption("dark");
   await page
     .getByRole("navigation")
     .getByRole("button", { name: "Endpoints", exact: true })
@@ -558,6 +658,8 @@ test("a viewer sees monitoring data without inventory write controls", async ({
     page.getByRole("heading", { level: 1, name: "Endpoints" }),
   ).toBeVisible();
   await page.getByLabel("Auto-refresh", { exact: true }).selectOption("0");
+  await page.getByLabel("Theme", { exact: true }).selectOption("dark");
+  await expect(page.getByLabel("Theme", { exact: true })).toHaveValue("dark");
   await expect(page.getByLabel("Auto-refresh", { exact: true })).toHaveValue(
     "0",
   );
@@ -586,6 +688,8 @@ test("operators can reopen resolved incidents but cannot delete them", async ({
   page,
 }) => {
   await signIn(page, "browser-operator", "operator-test-password");
+  await page.getByLabel("Theme", { exact: true }).selectOption("dark");
+  await expect(page.getByLabel("Theme", { exact: true })).toHaveValue("dark");
   await page.getByLabel("Auto-refresh", { exact: true }).selectOption("60");
   await expect(page.getByLabel("Auto-refresh", { exact: true })).toHaveValue(
     "60",
