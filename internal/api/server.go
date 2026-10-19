@@ -98,6 +98,7 @@ func (s *Server) Handler(frontend http.Handler) http.Handler {
 		mux.HandleFunc("GET /api/v1/"+name, s.operator("viewer", s.entities(name)))
 		mux.HandleFunc("PUT /api/v1/"+name+"/{id}", s.operator(role, s.putEntity(name)))
 		mux.HandleFunc("DELETE /api/v1/"+name+"/{id}", s.operator(role, s.deleteEntity(name)))
+		mux.HandleFunc("POST /api/v1/"+name+"/bulk-delete", s.operator(role, s.bulkDeleteEntities(name)))
 	}
 	s.analysisRoutes(mux)
 	s.alertRoutes(mux)
@@ -200,6 +201,8 @@ func (s *Server) failure(w http.ResponseWriter, err error) {
 	case errors.Is(err, pgx.ErrNoRows):
 		problem(w, http.StatusNotFound, "record not found")
 	case errors.Is(err, storage.ErrStaleLease):
+		problem(w, http.StatusConflict, err.Error())
+	case errors.Is(err, storage.ErrProtectedEntity):
 		problem(w, http.StatusConflict, err.Error())
 	case errors.As(err, &pg) && (pg.Code == "23505" || pg.Code == "23503"):
 		problem(w, http.StatusConflict, "duplicate record or referenced record missing/in use")

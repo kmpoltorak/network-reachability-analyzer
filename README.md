@@ -191,6 +191,18 @@ Imports accept text `example.com:443`, `192.0.2.1:80`, `[2001:db8::1]:443`, CSV 
 requires explicit confirmation. Preview validates and deduplicates; apply rejects
 an import with errors. Each import is limited to 10,000 rows and 1 MiB.
 
+Endpoints support single deletion and bulk actions on individually selected rows
+or the current page. Groups, policies, alert rules, destinations and maintenance
+windows support single deletion and confirmed deletion of the selected entries
+on the current page. Their `POST /api/v1/{resource}/bulk-delete` routes accept
+`{"ids":["entry-id"]}` for 1..1000 IDs and require the same role as single deletion,
+plus CSRF. Each batch is atomic: missing entries, the protected default policy
+or blocking endpoint references reject the whole batch. Groups and policies
+require the operator role; alert configuration requires an administrator.
+All GUI bulk deletion actions ask for confirmation with the selected count and
+then require typing `DELETE`. Canceling either step or entering different text
+sends no deletion request. Single deletion uses one confirmation.
+
 ## API
 
 [OpenAPI](docs/openapi.json) documents `/api/v1`. Operators log in at `/api/v1/auth/login`;

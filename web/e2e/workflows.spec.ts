@@ -11,6 +11,15 @@ async function signIn(
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+function approveBulkDeletion(page: Page, text: string | null = "DELETE") {
+  page.once("dialog", async (confirmation) => {
+    page.once("dialog", (entry) =>
+      text === null ? entry.dismiss() : entry.accept(text),
+    );
+    await confirmation.accept();
+  });
+}
+
 test("agent health follows the controller configuration and sign out is reachable", async ({
   page,
 }, info) => {
@@ -112,7 +121,7 @@ test("endpoint checks produce evidence and an actionable incident", async ({
     .getByRole("button", { name: "Endpoints", exact: true })
     .click();
   await row.getByRole("checkbox", { name: `Select ${name}` }).check();
-  page.once("dialog", (confirmation) => confirmation.accept());
+  approveBulkDeletion(page);
   await page.getByRole("button", { name: "delete", exact: true }).click();
   await expect(row).toHaveCount(0);
 
@@ -254,7 +263,27 @@ test("administrators can select and bulk delete resolved incidents", async ({
       exact: true,
     }),
   ).toBeVisible();
-  page.once("dialog", (confirmation) => confirmation.accept());
+  approveBulkDeletion(page, "incorrect");
+  await page
+    .getByRole("button", { name: "Delete selected (2)", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: `Bulk ${info.project.name} one`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  approveBulkDeletion(page, null);
+  await page
+    .getByRole("button", { name: "Delete selected (2)", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: `Bulk ${info.project.name} one`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  approveBulkDeletion(page);
   await page
     .getByRole("button", { name: "Delete selected (2)", exact: true })
     .click();
@@ -262,4 +291,108 @@ test("administrators can select and bulk delete resolved incidents", async ({
     page.getByText("No matching incidents.", { exact: true }),
   ).toBeVisible();
   await expect(selectAll).toBeDisabled();
+});
+
+test("configuration supports protected defaults, single deletion and confirmed bulk deletion", async ({
+  page,
+}, info) => {
+  await signIn(page);
+  const navigation = page.getByRole("navigation");
+  await navigation
+    .getByRole("button", { name: "Policies", exact: true })
+    .click();
+  await expect(
+    page.getByRole("checkbox", { name: "Select Default", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("checkbox", { name: "Select all entries on this page" }),
+  ).toBeDisabled();
+  await navigation.getByRole("button", { name: "Groups", exact: true }).click();
+  const names = ["one", "two", "single"].map(
+    (suffix) => `Bulk group ${info.project.name} ${suffix}`,
+  );
+  for (const name of names) {
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Group name").fill(name);
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Save", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  }
+  const single = page.locator(".entity-card").filter({ hasText: names[2] });
+  page.once("dialog", (confirmation) => confirmation.accept());
+  await single.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(single).toHaveCount(0);
+  await page
+    .getByRole("checkbox", { name: "Select all entries on this page" })
+    .check();
+  const remove = page.getByRole("button", {
+    name: "Delete selected (2)",
+    exact: true,
+  });
+  approveBulkDeletion(page, "incorrect");
+  await remove.click();
+  await expect(
+    page.getByRole("heading", { name: names[0], exact: true }),
+  ).toBeVisible();
+  approveBulkDeletion(page, null);
+  await remove.click();
+  await expect(
+    page.getByRole("heading", { name: names[1], exact: true }),
+  ).toBeVisible();
+  approveBulkDeletion(page);
+  await remove.click();
+  await expect(
+    page.getByText("No configuration entries yet.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("endpoints support single deletion and page selection with an extra bulk confirmation", async ({
+  page,
+}, info) => {
+  await signIn(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Endpoints", exact: true })
+    .click();
+  const names = ["single", "bulk"].map(
+    (suffix) => `Deletion target ${info.project.name} ${suffix}`,
+  );
+  for (const [index, name] of names.entries()) {
+    await page
+      .getByRole("button", { name: "Add endpoint", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Display name").fill(name);
+    await dialog
+      .getByLabel("Hostname or IP address")
+      .fill(index === 0 ? "127.0.0.1" : "::1");
+    await dialog
+      .getByLabel("TCP port")
+      .fill(process.env.NRA_BROWSER_TARGET_PORT!);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+  const single = page.getByRole("row").filter({ hasText: names[0] });
+  page.once("dialog", (confirmation) => confirmation.dismiss());
+  await single.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(single).toBeVisible();
+  page.once("dialog", (confirmation) => confirmation.accept());
+  await single.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(single).toHaveCount(0);
+  await page
+    .getByRole("checkbox", { name: "Select all endpoints on this page" })
+    .check();
+  const bulk = page.getByRole("button", { name: "delete", exact: true });
+  approveBulkDeletion(page, "incorrect");
+  await bulk.click();
+  await expect(
+    page.getByRole("row").filter({ hasText: names[1] }),
+  ).toBeVisible();
+  approveBulkDeletion(page);
+  await bulk.click();
+  await expect(page.getByRole("row").filter({ hasText: names[1] })).toHaveCount(
+    0,
+  );
 });

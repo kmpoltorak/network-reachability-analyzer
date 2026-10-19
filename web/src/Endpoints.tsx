@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type Endpoint, type Observation, type Page } from "./api";
+import { confirmBulkDeletion } from "./confirmations";
 import {
   ConfigForm,
   Feedback,
@@ -256,6 +257,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
   const [detail, setDetail] = useState<Endpoint>();
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const params = new URLSearchParams({
     search,
@@ -265,6 +267,9 @@ export function Endpoints({ writable }: { writable: boolean }) {
     offset: String(offset),
   });
   const resource = useResource<Page<Endpoint>>(`/endpoints?${params}`);
+  const selectedIDs =
+    resource.data?.items.filter((e) => selected.has(e.id)).map((e) => e.id) ??
+    [];
   const policies = useResource<Page<Entity>>("/policies?limit=200");
   const groups = useResource<Page<Entity>>("/groups?limit=200");
   const fields: Field[] = [
@@ -341,6 +346,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
           onChange={(e) => {
             setSearch(e.target.value);
             setOffset(0);
+            setSelected(new Set());
           }}
         />
         <select
@@ -349,6 +355,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
           onChange={(e) => {
             setState(e.target.value);
             setOffset(0);
+            setSelected(new Set());
           }}
         >
           <option value="">All states</option>
@@ -362,6 +369,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
           onChange={(e) => {
             setGroup(e.target.value);
             setOffset(0);
+            setSelected(new Set());
           }}
         >
           <option value="">All groups</option>
@@ -374,7 +382,10 @@ export function Endpoints({ writable }: { writable: boolean }) {
         <select
           aria-label="Sort endpoints"
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
+          onChange={(e) => {
+            setSort(e.target.value);
+            setSelected(new Set());
+          }}
         >
           {["host", "name", "port", "state"].map((value) => (
             <option key={value} value={value}>
@@ -384,27 +395,36 @@ export function Endpoints({ writable }: { writable: boolean }) {
         </select>
       </div>
       <Feedback error={error || resource.error} loading={resource.loading} />
-      {selected.size > 0 && (
+      {writable && selectedIDs.length > 0 && (
         <div className="toolbar">
-          <span>{selected.size} selected</span>
+          <span>{selectedIDs.length} selected</span>
           <div className="actions">
             {["enable", "disable", "delete"].map((action) => (
               <button
                 key={action}
+                disabled={busy}
                 onClick={async () => {
                   if (
-                    !confirm(`${action} ${selected.size} selected endpoints?`)
+                    action === "delete"
+                      ? !confirmBulkDeletion(selectedIDs.length, "endpoints")
+                      : !confirm(
+                          `${action} ${selectedIDs.length} selected endpoints?`,
+                        )
                   )
                     return;
+                  setBusy(true);
+                  setError("");
                   try {
                     await api("/endpoints/bulk", "POST", {
-                      ids: [...selected],
+                      ids: selectedIDs,
                       action,
                     });
                     setSelected(new Set());
                     resource.refresh();
                   } catch (error) {
                     setError(String(error));
+                  } finally {
+                    setBusy(false);
                   }
                 }}
               >
@@ -418,7 +438,28 @@ export function Endpoints({ writable }: { writable: boolean }) {
         <table>
           <thead>
             <tr>
-              {writable && <th>Select</th>}
+              {writable && (
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all endpoints on this page"
+                    disabled={busy || !resource.data?.items.length}
+                    checked={
+                      !!resource.data?.items.length &&
+                      selectedIDs.length === resource.data.items.length
+                    }
+                    onChange={(event) =>
+                      setSelected(
+                        new Set(
+                          event.target.checked
+                            ? resource.data?.items.map((e) => e.id)
+                            : [],
+                        ),
+                      )
+                    }
+                  />
+                </th>
+              )}
               <th>Endpoint</th>
               <th>Reachability</th>
               <th>Reason</th>
@@ -434,6 +475,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
                     <input
                       type="checkbox"
                       aria-label={`Select ${e.name}`}
+                      disabled={busy}
                       checked={selected.has(e.id)}
                       onChange={(event) =>
                         setSelected((previous) => {
@@ -465,7 +507,35 @@ export function Endpoints({ writable }: { writable: boolean }) {
                   <div className="actions">
                     <button onClick={() => setDetail(e)}>Evidence</button>
                     {writable && (
-                      <button onClick={() => setEditing(e)}>Edit</button>
+                      <>
+                        <button disabled={busy} onClick={() => setEditing(e)}>
+                          Edit
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={async () => {
+                            if (!confirm(`Delete endpoint ${e.name}?`)) return;
+                            setBusy(true);
+                            setError("");
+                            try {
+                              await api(`/endpoints/${e.id}`, "DELETE");
+                              setSelected(
+                                (previous) =>
+                                  new Set(
+                                    [...previous].filter((id) => id !== e.id),
+                                  ),
+                              );
+                              resource.refresh();
+                            } catch (error) {
+                              setError(String(error));
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </>
                     )}
                   </div>
                 </td>
@@ -482,7 +552,10 @@ export function Endpoints({ writable }: { writable: boolean }) {
       <Pagination
         total={resource.data?.total ?? 0}
         offset={offset}
-        setOffset={setOffset}
+        setOffset={(value) => {
+          setOffset(value);
+          setSelected(new Set());
+        }}
       />
       {editing && (
         <Modal

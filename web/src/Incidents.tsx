@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type Analysis, type Incident, type Page } from "./api";
+import { confirmBulkDeletion } from "./confirmations";
 import {
   Feedback,
   Modal,
@@ -325,7 +326,10 @@ export function Incidents({
             className="danger"
             disabled={deleting || selectedIDs.length === 0}
             onClick={async () => {
-              if (!confirmDeletion(selectedIDs.length)) return;
+              if (
+                !confirmBulkDeletion(selectedIDs.length, "resolved incidents")
+              )
+                return;
               setDeleting(true);
               setError("");
               try {

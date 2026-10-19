@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, type Page } from "./api";
+import { confirmBulkDeletion } from "./confirmations";
 import {
   ConfigForm,
   Feedback,
@@ -314,9 +315,18 @@ function EntityList({ spec, writable }: { spec: Spec; writable: boolean }) {
   const [editing, setEditing] = useState<Entity>();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
   const resource = useResource<Page<Entity>>(
     `/${spec.resource}?offset=${offset}`,
   );
+  const eligible =
+    resource.data?.items.filter(
+      (entity) => !(spec.resource === "policies" && entity.id === "default"),
+    ) ?? [];
+  const selectedIDs = eligible
+    .filter((entity) => selected.includes(entity.id))
+    .map((entity) => entity.id);
   return (
     <>
       <div className="toolbar">
@@ -330,6 +340,57 @@ function EntityList({ spec, writable }: { spec: Spec; writable: boolean }) {
           </button>
         )}
       </div>
+      {writable && (
+        <div className="toolbar">
+          <label className="check">
+            <input
+              type="checkbox"
+              aria-label="Select all entries on this page"
+              disabled={deleting || eligible.length === 0}
+              checked={
+                eligible.length > 0 && selectedIDs.length === eligible.length
+              }
+              onChange={(event) =>
+                setSelected(
+                  event.target.checked
+                    ? eligible.map((entity) => entity.id)
+                    : [],
+                )
+              }
+            />
+            Select this page
+          </label>
+          <button
+            className="danger"
+            disabled={deleting || selectedIDs.length === 0}
+            onClick={async () => {
+              if (
+                !confirmBulkDeletion(
+                  selectedIDs.length,
+                  "configuration entries",
+                )
+              )
+                return;
+              setDeleting(true);
+              setError("");
+              try {
+                await api(`/${spec.resource}/bulk-delete`, "POST", {
+                  ids: selectedIDs,
+                });
+                setSelected([]);
+                setOffset(0);
+              } catch (error) {
+                setError(String(error));
+              } finally {
+                setDeleting(false);
+                resource.refresh();
+              }
+            }}
+          >
+            Delete selected ({selectedIDs.length})
+          </button>
+        </div>
+      )}
       <Feedback error={error || resource.error} loading={resource.loading} />
       {message && (
         <p role="status" className="notice">
@@ -340,6 +401,24 @@ function EntityList({ spec, writable }: { spec: Spec; writable: boolean }) {
         <div className="entity-grid">
           {resource.data?.items.map((entity) => (
             <article className="entity-card" key={entity.id}>
+              {writable && (
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${String(entity.config.name)}`}
+                  disabled={
+                    deleting ||
+                    (spec.resource === "policies" && entity.id === "default")
+                  }
+                  checked={selectedIDs.includes(entity.id)}
+                  onChange={(event) =>
+                    setSelected(
+                      event.target.checked
+                        ? [...selected, entity.id]
+                        : selected.filter((id) => id !== entity.id),
+                    )
+                  }
+                />
+              )}
               <h2>{String(entity.config.name)}</h2>
               <code className="entity-id">{entity.id}</code>
               <dl>
@@ -358,17 +437,32 @@ function EntityList({ spec, writable }: { spec: Spec; writable: boolean }) {
               </dl>
               {writable && (
                 <div className="actions">
-                  <button onClick={() => setEditing(entity)}>Edit</button>
                   <button
-                    disabled={entity.id === "default"}
+                    disabled={deleting}
+                    onClick={() => setEditing(entity)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    disabled={
+                      deleting ||
+                      (spec.resource === "policies" && entity.id === "default")
+                    }
                     onClick={async () => {
                       if (!confirm(`Delete ${String(entity.config.name)}?`))
                         return;
+                      setDeleting(true);
+                      setError("");
                       try {
                         await api(`/${spec.resource}/${entity.id}`, "DELETE");
+                        setSelected((previous) =>
+                          previous.filter((id) => id !== entity.id),
+                        );
                         resource.refresh();
                       } catch (error) {
                         setError(String(error));
+                      } finally {
+                        setDeleting(false);
                       }
                     }}
                   >
@@ -402,7 +496,10 @@ function EntityList({ spec, writable }: { spec: Spec; writable: boolean }) {
       <Pagination
         total={resource.data?.total ?? 0}
         offset={offset}
-        setOffset={setOffset}
+        setOffset={(value) => {
+          setOffset(value);
+          setSelected([]);
+        }}
       />
       {editing && (
         <Modal

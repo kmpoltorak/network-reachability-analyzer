@@ -102,6 +102,7 @@ for resource, model, role in [("groups", "Group", "operator"), ("policies", "Pol
         ("GET", "/" + resource, "List " + resource, None, "viewer"),
         ("PUT", "/" + resource + "/{id}", "Save " + resource + " (id=new creates)", model, role),
         ("DELETE", "/" + resource + "/{id}", "Delete " + resource, None, role),
+        ("POST", "/" + resource + "/bulk-delete", "Atomically delete 1..1000 selected " + resource + "; missing entries or blocking dependencies reject the batch", schema({"ids": {"type": "array", "items": text, "minItems": 1, "maxItems": 1000}}, ["ids"]), role),
     ])
 
 paths = {}

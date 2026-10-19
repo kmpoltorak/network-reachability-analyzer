@@ -92,3 +92,23 @@ func (s *Server) deleteEntity(table string) http.HandlerFunc {
 		respond(w, http.StatusOK, map[string]bool{"ok": true})
 	}
 }
+
+func (s *Server) bulkDeleteEntities(table string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			IDs []string `json:"ids"`
+		}
+		if !decode(w, r, &input) {
+			return
+		}
+		if len(input.IDs) == 0 || len(input.IDs) > 1000 {
+			problem(w, http.StatusBadRequest, "select 1..1000 entries")
+			return
+		}
+		if err := s.Store.DeleteEntities(r.Context(), table, input.IDs); err != nil {
+			s.failure(w, err)
+			return
+		}
+		respond(w, http.StatusOK, map[string]bool{"ok": true})
+	}
+}

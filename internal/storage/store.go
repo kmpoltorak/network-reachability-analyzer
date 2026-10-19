@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -182,17 +183,41 @@ func (s *Store) PutEntity(ctx context.Context, table, id string, cfg any) error 
 }
 
 func (s *Store) DeleteEntity(ctx context.Context, table, id string) error {
+	return s.DeleteEntities(ctx, table, []string{id})
+}
+
+var ErrProtectedEntity = errors.New("default policy cannot be deleted")
+
+func (s *Store) DeleteEntities(ctx context.Context, table string, ids []string) error {
 	if !tables[table] {
 		return errors.New("invalid entity")
 	}
-	if table == "policies" && id == "default" {
-		return errors.New("default policy cannot be deleted")
+	if table == "policies" && slices.Contains(ids, "default") {
+		return ErrProtectedEntity
 	}
-	tag, err := s.Pool.Exec(ctx, "DELETE FROM "+table+" WHERE id=$1", id)
-	if err == nil && tag.RowsAffected() == 0 {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	// Lock the whole selection before deletion. A missing row or a foreign-key
+	// restriction must roll back the batch, including any cascading records.
+	var count int
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM (
+		SELECT id FROM `+table+` WHERE id = ANY($1) ORDER BY id FOR UPDATE
+	) AS selected_entities`, ids).Scan(&count); err != nil {
+		return err
+	}
+	if count != len(ids) {
 		return pgx.ErrNoRows
 	}
-	return err
+	if _, err = tx.Exec(ctx, "DELETE FROM "+table+" WHERE id = ANY($1)", ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) Policy(ctx context.Context, id string) (model.Policy, error) {
