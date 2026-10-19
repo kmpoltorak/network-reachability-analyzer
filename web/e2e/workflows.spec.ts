@@ -302,9 +302,10 @@ test("endpoint checks produce evidence and an actionable incident", async ({
   await expect(incidentButton).toHaveCount(0);
 });
 
-test("invalid imports show validation errors before applying", async ({
+test("import files support dropping, keyboard selection, replacement and validation errors", async ({
   page,
-}) => {
+}, info) => {
+  test.setTimeout(90000);
   await signIn(page);
   await page
     .getByRole("navigation")
@@ -312,14 +313,162 @@ test("invalid imports show validation errors before applying", async ({
     .click();
   await page.getByRole("button", { name: "Bulk import", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog
-    .getByLabel("Or paste content", { exact: true })
-    .fill("example.com:70000");
-  await dialog.getByRole("button", { name: "Validate and preview" }).click();
+  const validate = dialog.getByRole("button", { name: "Validate and preview" });
+  const apply = dialog.getByRole("button", {
+    name: "Import validated endpoints",
+  });
+  const content = dialog.getByLabel("Or paste content", { exact: true });
+  const input = dialog.getByLabel("Choose a file", { exact: true });
+  const drop = async (
+    id: string,
+    files: { name: string; content: string }[],
+  ) => {
+    const transfer = await page.evaluateHandle((entries) => {
+      const result = new DataTransfer();
+      for (const entry of entries)
+        result.items.add(
+          new File([entry.content], entry.name, { type: "text/plain" }),
+        );
+      return result;
+    }, files);
+    try {
+      const zone = dialog.locator(`#${id}`).locator("..");
+      await zone.dispatchEvent("dragover", { dataTransfer: transfer });
+      await expect(zone).toHaveClass(/dragging/);
+      await zone.dispatchEvent("drop", { dataTransfer: transfer });
+      await expect(zone).not.toHaveClass(/dragging/);
+    } finally {
+      await transfer.dispose();
+    }
+  };
+
+  await content.fill("example.com:70000");
+  await validate.click();
   await expect(dialog.getByText(/Row 1:/)).toBeVisible();
+  await expect(apply).toBeDisabled();
+
+  const chooserPromise = page.waitForEvent("filechooser");
+  await input.focus();
+  await input.press("Enter");
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name: "targets.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("192.0.2.10:443"),
+  });
+  await expect(content).toHaveValue("192.0.2.10:443");
+  await expect(input.locator("..").getByRole("status")).toHaveText(
+    "targets.txt",
+  );
+  await validate.click();
+  await expect(apply).toBeEnabled();
+  await page.screenshot({
+    path: info.outputPath("import-file-drop.png"),
+    fullPage: true,
+  });
+
+  // Delay a real preview response while the operator replaces its source file.
+  let release!: () => void;
+  let responseReady!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const ready = new Promise<void>((resolve) => {
+    responseReady = resolve;
+  });
+  await page.route("**/api/v1/import/preview", async (route) => {
+    const response = await route.fetch();
+    responseReady();
+    await gate;
+    await route.fulfill({ response });
+  });
+  try {
+    await validate.click();
+    await ready;
+    await input.setInputFiles({
+      name: "replacement.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("192.0.2.11:80"),
+    });
+    await expect(content).toHaveValue("192.0.2.11:80");
+    release();
+    await expect(validate).toBeEnabled();
+    await expect(apply).toBeDisabled();
+    await expect(dialog.getByRole("heading", { name: /new ·/ })).toHaveCount(0);
+  } finally {
+    release();
+    await page.unroute("**/api/v1/import/preview");
+  }
+  await validate.click();
+  await expect(apply).toBeEnabled();
+
+  await input.setInputFiles({
+    name: "large.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(1048577),
+  });
+  await expect(dialog.getByRole("alert")).toHaveText("File exceeds 1 MiB");
+  await expect(content).toHaveValue("");
+  await expect(apply).toBeDisabled();
+  await expect(dialog.getByRole("heading", { name: /new ·/ })).toHaveCount(0);
+  await drop("import-file", [
+    { name: "one.txt", content: "192.0.2.10:443" },
+    { name: "two.txt", content: "192.0.2.11:443" },
+  ]);
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Choose one file at a time",
+  );
+  await expect(apply).toBeDisabled();
+
+  for (const [format, name, text] of [
+    ["csv", "targets.csv", "host,port,name\n192.0.2.10,443,Example"],
+    ["yaml", "targets.yaml", "endpoints:\n  - host: 192.0.2.10\n    port: 443"],
+  ]) {
+    await dialog.getByLabel("Format", { exact: true }).selectOption(format);
+    await drop("import-file", [{ name, content: text }]);
+    await expect(content).toHaveValue(text);
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await validate.click();
+    await expect(
+      dialog.getByRole("heading", { name: "1 new · 0 duplicates · 0 errors" }),
+    ).toBeVisible();
+    await expect(apply).toBeEnabled();
+  }
+
+  await dialog.getByLabel("Format", { exact: true }).selectOption("cartesian");
+  for (const id of ["hosts-file", "ports-file"]) {
+    await expect(
+      dialog.locator(`#${id}`).locator("..").getByRole("status"),
+    ).toHaveText("No file selected");
+  }
+  await drop("hosts-file", [
+    { name: "hosts.txt", content: "192.0.2.10\n192.0.2.11" },
+  ]);
+  const portsChooserPromise = page.waitForEvent("filechooser");
+  const portsInput = dialog.getByLabel("ports.txt", { exact: true });
+  if (info.project.name === "mobile") await portsInput.tap();
+  else await portsInput.click();
+  await (
+    await portsChooserPromise
+  ).setFiles({
+    name: "ports.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("443"),
+  });
+  await expect(dialog.getByLabel("Hosts", { exact: true })).toHaveValue(
+    "192.0.2.10\n192.0.2.11",
+  );
+  await expect(dialog.getByLabel("Ports", { exact: true })).toHaveValue("443");
+  await validate.click();
+  await expect(apply).toBeDisabled();
+  await dialog
+    .getByLabel("Create every host/port combination", { exact: true })
+    .check();
+  await validate.click();
   await expect(
-    dialog.getByRole("button", { name: "Import validated endpoints" }),
-  ).toBeDisabled();
+    dialog.getByRole("heading", { name: "2 new · 0 duplicates · 0 errors" }),
+  ).toBeVisible();
+  await expect(apply).toBeEnabled();
 });
 
 test("a viewer sees monitoring data without inventory write controls", async ({

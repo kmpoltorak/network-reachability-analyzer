@@ -198,6 +198,10 @@ Imports accept text `example.com:443`, `192.0.2.1:80`, `[2001:db8::1]:443`, CSV 
 [hosts](configs/hosts.txt) and [ports](configs/ports.txt). The Cartesian product
 requires explicit confirmation. Preview validates and deduplicates; apply rejects
 an import with errors. Each import is limited to 10,000 rows and 1 MiB.
+File fields support drag and drop or clicking/keyboard selection, show the selected
+filename, and accept one file at a time. This also applies to the separate host and
+port lists. Replacing a file clears the previous content and preview before reading
+it; a rejected or unreadable file cannot leave an old import ready to apply.
 
 Endpoints support single deletion and bulk actions on individually selected rows
 or the current page. Groups, policies, alert rules, destinations and maintenance

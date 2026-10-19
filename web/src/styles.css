@@ -825,3 +825,59 @@ dd {
 .help-tooltip[hidden] {
   display: none;
 }
+
+.import-file {
+  margin-block: 1rem;
+}
+
+.file-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.25rem;
+  border: 2px dashed #a9becb;
+  border-radius: 10px;
+  background: #f7fafc;
+  text-align: center;
+  transition:
+    border-color 120ms,
+    background-color 120ms;
+}
+
+.file-drop:hover,
+.file-drop.dragging {
+  border-color: #267e79;
+  background: #eaf6f3;
+}
+
+.file-drop:focus-within {
+  outline: 3px solid #78bdb8;
+  outline-offset: 2px;
+}
+
+.file-drop-input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #dceeea;
+  color: #206e69;
+  font-size: 1.5rem;
+}
+
+.file-drop-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}

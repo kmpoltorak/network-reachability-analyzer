@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, type Endpoint, type Observation, type Page } from "./api";
 import { confirmBulkDeletion } from "./confirmations";
+import { FileDrop } from "./FileDrop";
 import {
   ConfigForm,
   Feedback,
@@ -83,19 +84,13 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
   const [preview, setPreview] = useState<ImportPreview>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const request = { format, data, hosts, ports, cartesian };
-  const read = async (
-    file: File | undefined,
-    write: (value: string) => void,
-  ) => {
-    if (!file) return;
-    if (file.size > 1048576) {
-      setError("File exceeds 1 MiB");
-      return;
-    }
-    write(await file.text());
+  const revision = useRef(0);
+  const invalidate = () => {
+    revision.current++;
     setPreview(undefined);
+    setError("");
   };
+  const request = { format, data, hosts, ports, cartesian };
   return (
     <Modal title="Import endpoints" close={close}>
       <p className="muted">
@@ -112,7 +107,7 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
         value={format}
         onChange={(e) => {
           setFormat(e.target.value);
-          setPreview(undefined);
+          invalidate();
         }}
       >
         <option value="text">Text: host:port</option>
@@ -122,16 +117,15 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
       </select>
       {format === "cartesian" ? (
         <>
-          <FieldLabel
-            htmlFor="hosts-file"
+          <FileDrop
+            key="hosts-file"
+            id="hosts-file"
             label="hosts.txt"
             help="Upload the host list for Cartesian import. Each host is combined with every port in the separate port list; review the preview before applying."
-          />
-          <input
-            id="hosts-file"
-            aria-describedby="hosts-file-help"
-            type="file"
-            onChange={(e) => void read(e.target.files?.[0], setHosts)}
+            onChange={(text) => {
+              setHosts(text);
+              invalidate();
+            }}
           />
           <FieldLabel
             htmlFor="import-hosts"
@@ -145,20 +139,19 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
             value={hosts}
             onChange={(e) => {
               setHosts(e.target.value);
-              setPreview(undefined);
+              invalidate();
             }}
             placeholder="example.com&#10;example.net"
           />
-          <FieldLabel
-            htmlFor="ports-file"
+          <FileDrop
+            key="ports-file"
+            id="ports-file"
             label="ports.txt"
             help="Upload the port list for Cartesian import. Ports must be from 1 to 65535. Each listed port is combined with every host."
-          />
-          <input
-            id="ports-file"
-            aria-describedby="ports-file-help"
-            type="file"
-            onChange={(e) => void read(e.target.files?.[0], setPorts)}
+            onChange={(text) => {
+              setPorts(text);
+              invalidate();
+            }}
           />
           <FieldLabel
             htmlFor="import-ports"
@@ -172,7 +165,7 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
             value={ports}
             onChange={(e) => {
               setPorts(e.target.value);
-              setPreview(undefined);
+              invalidate();
             }}
             placeholder="80&#10;443"
           />
@@ -184,7 +177,7 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
               checked={cartesian}
               onChange={(e) => {
                 setCartesian(e.target.checked);
-                setPreview(undefined);
+                invalidate();
               }}
             />
             <FieldLabel
@@ -196,16 +189,15 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
         </>
       ) : (
         <>
-          <FieldLabel
-            htmlFor="import-file"
+          <FileDrop
+            key="import-file"
+            id="import-file"
             label="Choose a file"
             help="Read target data from a local file using the selected format. Imports are limited to 1 MiB and 10000 rows; preview is required before saving endpoints."
-          />
-          <input
-            id="import-file"
-            aria-describedby="import-file-help"
-            type="file"
-            onChange={(e) => void read(e.target.files?.[0], setData)}
+            onChange={(text) => {
+              setData(text);
+              invalidate();
+            }}
           />
           <FieldLabel
             htmlFor="import-data"
@@ -219,7 +211,7 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
             value={data}
             onChange={(e) => {
               setData(e.target.value);
-              setPreview(undefined);
+              invalidate();
             }}
             placeholder="example.com:443"
           />
@@ -232,12 +224,17 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
           onClick={async () => {
             setBusy(true);
             setError("");
+            const current = revision.current;
             try {
-              setPreview(
-                await api<ImportPreview>("/import/preview", "POST", request),
+              const result = await api<ImportPreview>(
+                "/import/preview",
+                "POST",
+                request,
               );
+              // A response for replaced content cannot make that old preview applicable.
+              if (current === revision.current) setPreview(result);
             } catch (error) {
-              setError(String(error));
+              if (current === revision.current) setError(String(error));
             } finally {
               setBusy(false);
             }
