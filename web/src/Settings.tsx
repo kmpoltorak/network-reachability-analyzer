@@ -3,16 +3,24 @@ import { api, type Operator, type Page } from "./api";
 import {
   ConfigForm,
   Feedback,
+  Help,
   Modal,
   useResource,
   type Field,
 } from "./components";
+import { aiFields, controllerFields, settingsFields } from "./configuration";
 
 const operatorFields: Field[] = [
-  { key: "username", label: "Username", required: true },
+  {
+    key: "username",
+    label: "Username",
+    help: "Login name for this operator account. Saving account changes resets its sessions.",
+    required: true,
+  },
   {
     key: "role",
     label: "Role",
+    help: "Viewer can read monitoring data; operator can manage inventory and incident actions; administrator can also manage accounts, alert configuration and delete resolved incidents.",
     type: "select",
     options: ["viewer", "operator", "admin"].map((value) => ({
       value,
@@ -22,10 +30,16 @@ const operatorFields: Field[] = [
   {
     key: "password",
     label: "New password (12–72 bytes)",
+    help: "New account password, from 12 to 72 bytes. Saving resets existing sessions for this account; it does not change an agent credential.",
     type: "password",
     required: true,
   },
-  { key: "disabled", label: "Account disabled", type: "boolean" },
+  {
+    key: "disabled",
+    label: "Account disabled",
+    help: "Prevent this operator from signing in and reset its existing sessions when saved. The active administrator cannot disable or demote itself.",
+    type: "boolean",
+  },
 ];
 
 export function Settings({ admin }: { admin: boolean }) {
@@ -72,14 +86,19 @@ function AdminSettings() {
         </p>
         <dl className="settings-list">
           {settings.data &&
-            Object.entries(settings.data)
-              .filter(([key]) => key !== "llm")
-              .map(([key, value]) => (
-                <div key={key}>
-                  <dt>{key.replaceAll("_", " ")}</dt>
-                  <dd>{String(value)}</dd>
-                </div>
-              ))}
+            controllerFields.map((field) => (
+              <div key={field.key}>
+                <dt className="field-heading">
+                  {field.label}
+                  <Help
+                    label={field.label}
+                    text={field.help}
+                    id={`summary-${field.key}-help`}
+                  />
+                </dt>
+                <dd>{String(settings.data?.[field.key])}</dd>
+              </div>
+            ))}
         </dl>
         <h3>AI provider</h3>
         <p className="muted">
@@ -87,7 +106,27 @@ function AdminSettings() {
           ending in /v1; Ollama uses its server root. No model is selected
           automatically.
         </p>
-        <pre>{JSON.stringify(settings.data?.llm ?? {}, null, 2)}</pre>
+        <dl className="settings-list">
+          {aiFields.map((field) => (
+            <div key={field.key}>
+              <dt className="field-heading">
+                {field.label}
+                <Help
+                  label={field.label}
+                  text={field.help}
+                  id={`summary-llm-${field.key}-help`}
+                />
+              </dt>
+              <dd>
+                {String(
+                  (settings.data?.llm as Record<string, unknown> | undefined)?.[
+                    field.key
+                  ] ?? "",
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
         <h3>Remote Linux agents</h3>
         <p>
           Provision an agent in Agents, install its binary and systemd unit, and
@@ -150,17 +189,27 @@ function AdminSettings() {
             are never accepted here.
           </p>
           <ConfigForm
-            fields={[
-              {
-                key: "settings",
-                label: "Controller configuration",
-                type: "json",
-              },
-            ]}
-            initial={{ settings: settings.data }}
+            fields={settingsFields}
+            initial={{
+              ...settings.data,
+              ...Object.fromEntries(
+                Object.entries(
+                  settings.data.llm as Record<string, unknown>,
+                ).map(([key, value]) => [`llm.${key}`, value]),
+              ),
+            }}
             label="Save for next restart"
             save={async (value) => {
-              await api("/settings", "PUT", value.settings);
+              const llm = {
+                ...(settings.data?.llm as Record<string, unknown>),
+              };
+              const config: Record<string, unknown> = { ...settings.data, llm };
+              // Form keys are flat; the settings API keeps AI values under llm.
+              for (const [key, entry] of Object.entries(value)) {
+                if (key.startsWith("llm.")) llm[key.slice(4)] = entry;
+                else config[key] = entry;
+              }
+              await api("/settings", "PUT", config);
               setConfiguring(false);
               setMessage(
                 "Settings saved. Restart every controller to apply them. Environment overrides still take precedence.",

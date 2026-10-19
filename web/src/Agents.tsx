@@ -12,12 +12,28 @@ import {
 } from "./components";
 
 const fields: Field[] = [
-  { key: "name", label: "Agent name", required: true },
-  { key: "region", label: "Region", required: true },
-  { key: "network", label: "Network failure domain", required: true },
+  {
+    key: "name",
+    label: "Agent name",
+    help: "Display name used in agent lists and heartbeat incidents. It does not change the host operating-system name.",
+    required: true,
+  },
+  {
+    key: "region",
+    label: "Region",
+    help: "Location label used to compare observations and describe agent failures. Choose labels that reflect the actual monitoring locations.",
+    required: true,
+  },
+  {
+    key: "network",
+    label: "Network failure domain",
+    help: "Network label combined with the region when correlating shared failures. Agents that share the same network path should use the same failure-domain label.",
+    required: true,
+  },
   {
     key: "capacity",
     label: "Maximum concurrent checks",
+    help: "Controller assignment capacity for this agent, from 1 to 512. Set it to match the agent worker capacity and the host resources.",
     type: "number",
     min: 1,
     max: 512,
@@ -29,7 +45,12 @@ const fields: Field[] = [
     type: "json",
     help: "Policies select agents by these labels.",
   },
-  { key: "capabilities", label: "Capabilities", type: "list" },
+  {
+    key: "capabilities",
+    label: "Capabilities",
+    help: "Comma-separated capability labels, for example tcp. These describe the agent; they do not install additional check types.",
+    type: "list",
+  },
 ];
 
 function Tasks({ agent, close }: { agent: Agent; close: () => void }) {

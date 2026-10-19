@@ -2,12 +2,14 @@ package tests
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -122,6 +124,7 @@ func TestBrowserWorkflows(t *testing.T) {
 		}
 	}()
 	command := exec.CommandContext(ctx, "node", "node_modules/@playwright/test/cli.js", "test")
+	originalConfig := store.Config
 	command.Dir = "../web"
 	command.Env = append(os.Environ(),
 		"NRA_BROWSER_URL="+server.URL, "NRA_BROWSER_TARGET_PORT="+port,
@@ -131,5 +134,26 @@ func TestBrowserWorkflows(t *testing.T) {
 	command.WaitDelay = 5 * time.Second
 	if err := command.Run(); err != nil {
 		t.Fatalf("browser workflows failed: %v", err)
+	}
+	if !reflect.DeepEqual(store.Config, originalConfig) {
+		t.Fatal("saving settings changed the running controller before restart")
+	}
+	encoded, err := json.Marshal(originalConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected, saved map[string]any
+	if err = json.Unmarshal(encoded, &expected); err != nil {
+		t.Fatal(err)
+	}
+	expected["max_pending"] = float64(12000)
+	llm := expected["llm"].(map[string]any)
+	llm["provider"], llm["base_url"], llm["model"] = "ollama", "http://127.0.0.1:11434", "fixture-model"
+	llm["daily_cost"], llm["cost_per_million_input"], llm["redact"] = 1.25, 0.125, false
+	if err = store.Pool.QueryRow(ctx, "SELECT config FROM controller_settings WHERE id").Scan(&saved); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(saved, expected) {
+		t.Fatal("individual controller/AI fields lost values or nesting while saving settings")
 	}
 }

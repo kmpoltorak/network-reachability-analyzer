@@ -133,6 +133,14 @@ For localhost development only, set `NRA_SECURE_COOKIES=false`.
 Build the frontend before Go: its assets are embedded into the controller.
 Vite development mode proxies the API to `127.0.0.1:8080`.
 
+Configuration fields have a `?` help button describing their purpose, units and
+relevant constraints. Hover or focus it for help, or click/tap to keep it open;
+Escape, moving focus away or clicking elsewhere closes it. Administrators edit
+controller and AI settings as individual fields in **Settings → Edit settings**.
+These changes apply after controller restart; environment values take precedence.
+Secret values remain in the environment. Structured label and escalation values
+use JSON fields with their own help text.
+
 ## Agent provisioning
 
 Use **Agents → Provision agent** to set its name, region, network failure domain,
@@ -300,7 +308,9 @@ controller and agent, local TCP listeners and a disposable PostgreSQL schema:
 
 Set `NRA_TEST_DATABASE_URL` first. The suite checks desktop and mobile viewports,
 endpoint checks and edits, incident actions, import validation, viewer controls,
-configured agent health and logout. Browser reports and failure traces stay
+configured agent health and logout. It also checks configuration help, keyboard
+and touch interactions, and persistence of individual controller and AI fields.
+Browser reports and failure traces stay
 Git-ignored; CI retains failure diagnostics as artifacts. Docker builds exclude
 test reports, logs and generated caches; CI checks the actual build context.
 The live fixture allows a margin between heartbeat cadence and agent expiry;

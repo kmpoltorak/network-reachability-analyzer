@@ -104,6 +104,97 @@ export function Modal({
   );
 }
 
+export function Help({
+  label,
+  text,
+  id,
+}: {
+  label: string;
+  text: string;
+  id: string;
+}) {
+  const container = useRef<HTMLSpanElement>(null);
+  const [mode, setMode] = useState<"closed" | "hover" | "pinned">("closed");
+  useEffect(() => {
+    if (mode === "closed") return;
+    const outside = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setMode("closed");
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setMode("closed");
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    // Capture Escape before the containing dialog handles it as a close request.
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [mode]);
+  return (
+    <span
+      ref={container}
+      className="field-help"
+      onMouseEnter={() =>
+        setMode((value) => (value === "closed" ? "hover" : value))
+      }
+      onMouseLeave={() =>
+        setMode((value) => (value === "hover" ? "closed" : value))
+      }
+    >
+      <button
+        type="button"
+        className="help-button"
+        aria-label={`Help for ${label}`}
+        aria-expanded={mode !== "closed"}
+        aria-controls={id}
+        aria-describedby={id}
+        onFocus={() =>
+          setMode((value) => (value === "closed" ? "hover" : value))
+        }
+        onBlur={() => setMode("closed")}
+        onClick={() =>
+          setMode((value) => (value === "pinned" ? "closed" : "pinned"))
+        }
+      >
+        ?
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        className="help-tooltip"
+        hidden={mode === "closed"}
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+export function FieldLabel({
+  label,
+  htmlFor,
+  help,
+  required,
+}: {
+  label: string;
+  htmlFor: string;
+  help: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="field-heading">
+      <label htmlFor={htmlFor}>{label}</label>
+      {required && <span aria-hidden="true">*</span>}
+      <Help label={label} text={help} id={`${htmlFor}-help`} />
+    </div>
+  );
+}
+
 export interface Field {
   key: string;
   label: string;
@@ -117,10 +208,11 @@ export interface Field {
     | "password"
     | "datetime-local";
   options?: { value: string; label: string }[];
-  help?: string;
+  help: string;
   required?: boolean;
   min?: number;
   max?: number;
+  step?: number | "any";
 }
 
 export function ConfigForm({
@@ -202,13 +294,16 @@ export function ConfigForm({
               className={`field ${field.type === "json" ? "wide" : ""}`}
               key={field.key}
             >
-              <label htmlFor={id}>
-                {field.label}
-                {field.required && " *"}
-              </label>
+              <FieldLabel
+                label={field.label}
+                htmlFor={id}
+                help={field.help}
+                required={field.required}
+              />
               {field.type === "boolean" ? (
                 <input
                   id={id}
+                  aria-describedby={`${id}-help`}
                   type="checkbox"
                   checked={Boolean(value)}
                   onChange={(e) => update(e.target.checked)}
@@ -216,6 +311,7 @@ export function ConfigForm({
               ) : field.type === "select" ? (
                 <select
                   id={id}
+                  aria-describedby={`${id}-help`}
                   value={String(value ?? "")}
                   onChange={(e) => update(e.target.value)}
                   required={field.required}
@@ -229,6 +325,7 @@ export function ConfigForm({
               ) : field.type === "json" ? (
                 <textarea
                   id={id}
+                  aria-describedby={`${id}-help`}
                   rows={4}
                   value={String(value)}
                   onChange={(e) => update(e.target.value)}
@@ -237,18 +334,19 @@ export function ConfigForm({
               ) : (
                 <input
                   id={id}
+                  aria-describedby={`${id}-help`}
                   type={field.type === "list" ? "text" : (field.type ?? "text")}
                   value={String(value ?? "")}
                   onChange={(e) => update(e.target.value)}
                   required={field.required}
                   min={field.min}
                   max={field.max}
+                  step={field.step}
                   autoComplete={
                     field.type === "password" ? "new-password" : "off"
                   }
                 />
               )}
-              {field.help && <small className="muted">{field.help}</small>}
             </div>
           );
         })}

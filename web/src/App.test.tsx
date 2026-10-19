@@ -93,7 +93,14 @@ test("invalid structured configuration is shown to the operator and not submitte
   const save = vi.fn();
   render(
     <ConfigForm
-      fields={[{ key: "labels", label: "Agent labels", type: "json" }]}
+      fields={[
+        {
+          key: "labels",
+          label: "Agent labels",
+          help: "Label key/value pairs used by policy selectors.",
+          type: "json",
+        },
+      ]}
       initial={{ labels: {} }}
       save={save}
     />,

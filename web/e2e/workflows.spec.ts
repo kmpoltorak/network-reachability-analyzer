@@ -20,6 +20,154 @@ function approveBulkDeletion(page: Page, text: string | null = "DELETE") {
   });
 }
 
+test("configuration fields provide accessible help and preserve controller and AI settings", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  await signIn(page);
+  const navigation = page.getByRole("navigation");
+  const dialog = page.getByRole("dialog");
+  const checkFields = async () => {
+    const controls = dialog.locator("input, select, textarea");
+    const count = await controls.count();
+    expect(count).toBeGreaterThan(0);
+    await expect(
+      dialog.getByRole("button", { name: /^Help for / }),
+    ).toHaveCount(count);
+    for (const control of await controls.all()) {
+      const description = await control.getAttribute("aria-describedby");
+      expect(description).toBeTruthy();
+      const text = await page.locator(`[id="${description}"]`).textContent();
+      expect(text?.length).toBeGreaterThan(20);
+    }
+  };
+  await navigation
+    .getByRole("button", { name: "Endpoints", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
+  await checkFields();
+  const help = dialog.getByRole("button", {
+    name: "Help for Hostname or IP address",
+    exact: true,
+  });
+  const tip = dialog
+    .getByRole("tooltip")
+    .filter({ hasText: "Authorized DNS name" });
+  if (info.project.name === "mobile") await help.tap();
+  else await help.hover();
+  await expect(tip).toBeVisible();
+  await help.focus();
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await help.press("Enter");
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(tip).toBeHidden();
+  await help.focus();
+  await help.press("Enter");
+  await expect(tip).toBeVisible();
+  await dialog.getByLabel("Display name", { exact: true }).click();
+  await expect(tip).toBeHidden();
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "Bulk import", exact: true }).click();
+  await checkFields();
+  await dialog.getByLabel("Format", { exact: true }).selectOption("cartesian");
+  await checkFields();
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+
+  for (const [view, button] of [
+    ["Agents", "Provision agent"],
+    ["Groups", "Create"],
+    ["Policies", "Create"],
+    ["Alert rules", "Create"],
+    ["Destinations", "Create"],
+    ["Maintenance", "Create"],
+  ]) {
+    await navigation.getByRole("button", { name: view, exact: true }).click();
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await checkFields();
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+  }
+  await navigation
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Add operator", exact: true }).click();
+  await checkFields();
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await page
+    .getByRole("button", { name: "Edit settings", exact: true })
+    .click();
+  await checkFields();
+  const lastHelp = dialog.getByRole("button", {
+    name: "Help for Redact AI evidence identities",
+    exact: true,
+  });
+  await dialog.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  if (info.project.name === "mobile") await lastHelp.tap();
+  else await lastHelp.hover();
+  const lastTip = dialog
+    .getByRole("tooltip")
+    .filter({ hasText: "Replace identifying monitoring values" });
+  await expect(lastTip).toBeVisible();
+  const tipBounds = await lastTip.boundingBox();
+  const modalBounds = await dialog.boundingBox();
+  expect(tipBounds).not.toBeNull();
+  expect(modalBounds).not.toBeNull();
+  expect(tipBounds!.x).toBeGreaterThanOrEqual(modalBounds!.x);
+  expect(tipBounds!.x + tipBounds!.width).toBeLessThanOrEqual(
+    modalBounds!.x + modalBounds!.width,
+  );
+  expect(tipBounds!.y + tipBounds!.height).toBeLessThanOrEqual(
+    modalBounds!.y + modalBounds!.height,
+  );
+  await page.screenshot({
+    path: info.outputPath("configuration-help.png"),
+    fullPage: true,
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByLabel("Maximum pending tasks", { exact: true })
+    .fill("12000");
+  await dialog
+    .getByLabel("AI provider", { exact: true })
+    .selectOption("ollama");
+  await dialog
+    .getByLabel("AI provider base URL", { exact: true })
+    .fill("http://127.0.0.1:11434");
+  await dialog.getByLabel("AI model", { exact: true }).fill("fixture-model");
+  const costLimit = dialog.getByLabel("AI daily estimated cost limit", {
+    exact: true,
+  });
+  await costLimit.fill("");
+  await dialog
+    .getByRole("button", { name: "Save for next restart", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  expect(
+    await costLimit.evaluate(
+      (element) => (element as HTMLInputElement).validity.valueMissing,
+    ),
+  ).toBe(true);
+  await costLimit.fill("1.25");
+  await dialog
+    .getByLabel("AI price per million input tokens", { exact: true })
+    .fill("0.125");
+  await dialog
+    .getByLabel("Redact AI evidence identities", { exact: true })
+    .uncheck();
+  await dialog
+    .getByRole("button", { name: "Save for next restart", exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText(/Settings saved\. Restart every controller/),
+  ).toBeVisible();
+});
+
 test("agent health follows the controller configuration and sign out is reachable", async ({
   page,
 }, info) => {
@@ -66,10 +214,12 @@ test("endpoint checks produce evidence and an actionable incident", async ({
     .click();
   await page.getByRole("button", { name: "Add endpoint", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Display name").fill(name);
-  await dialog.getByLabel("Hostname or IP address").fill("127.0.0.1");
+  await dialog.getByLabel("Display name", { exact: true }).fill(name);
   await dialog
-    .getByLabel("TCP port")
+    .getByLabel("Hostname or IP address", { exact: true })
+    .fill("127.0.0.1");
+  await dialog
+    .getByLabel("TCP port", { exact: true })
     .fill(process.env.NRA_BROWSER_TARGET_PORT!);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -81,7 +231,7 @@ test("endpoint checks produce evidence and an actionable incident", async ({
 
   await row.getByRole("button", { name: "Edit", exact: true }).click();
   await dialog
-    .getByLabel("TCP port")
+    .getByLabel("TCP port", { exact: true })
     .fill(process.env.NRA_BROWSER_CLOSED_PORT!);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -89,7 +239,7 @@ test("endpoint checks produce evidence and an actionable incident", async ({
   await navigation
     .getByRole("button", { name: "Incidents", exact: true })
     .click();
-  await page.getByLabel("Search incidents").fill(name);
+  await page.getByLabel("Search incidents", { exact: true }).fill(name);
   await page
     .getByRole("button", { name: `${name}: DOWN`, exact: true })
     .click();
@@ -130,7 +280,7 @@ test("endpoint checks produce evidence and an actionable incident", async ({
   await navigation
     .getByRole("button", { name: "Incidents", exact: true })
     .click();
-  await page.getByLabel("Search incidents").fill(name);
+  await page.getByLabel("Search incidents", { exact: true }).fill(name);
   const incidentButton = page.getByRole("button", {
     name: `${name}: DOWN`,
     exact: true,
@@ -162,7 +312,9 @@ test("invalid imports show validation errors before applying", async ({
     .click();
   await page.getByRole("button", { name: "Bulk import", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Or paste content").fill("example.com:70000");
+  await dialog
+    .getByLabel("Or paste content", { exact: true })
+    .fill("example.com:70000");
   await dialog.getByRole("button", { name: "Validate and preview" }).click();
   await expect(dialog.getByText(/Row 1:/)).toBeVisible();
   await expect(
@@ -235,7 +387,9 @@ test("administrators can select and bulk delete resolved incidents", async ({
     .getByRole("navigation")
     .getByRole("button", { name: "Incidents", exact: true })
     .click();
-  await page.getByLabel("Search incidents").fill(`Bulk ${info.project.name}`);
+  await page
+    .getByLabel("Search incidents", { exact: true })
+    .fill(`Bulk ${info.project.name}`);
   const selectAll = page.getByRole("checkbox", {
     name: "Select all resolved incidents on this page",
   });
@@ -313,7 +467,10 @@ test("configuration supports protected defaults, single deletion and confirmed b
   );
   for (const name of names) {
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    await page.getByRole("dialog").getByLabel("Group name").fill(name);
+    await page
+      .getByRole("dialog")
+      .getByLabel("Group name", { exact: true })
+      .fill(name);
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Save", exact: true })
@@ -364,12 +521,12 @@ test("endpoints support single deletion and page selection with an extra bulk co
       .getByRole("button", { name: "Add endpoint", exact: true })
       .click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Display name").fill(name);
+    await dialog.getByLabel("Display name", { exact: true }).fill(name);
     await dialog
-      .getByLabel("Hostname or IP address")
+      .getByLabel("Hostname or IP address", { exact: true })
       .fill(index === 0 ? "127.0.0.1" : "::1");
     await dialog
-      .getByLabel("TCP port")
+      .getByLabel("TCP port", { exact: true })
       .fill(process.env.NRA_BROWSER_TARGET_PORT!);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toBeHidden();

@@ -4,6 +4,7 @@ import { confirmBulkDeletion } from "./confirmations";
 import {
   ConfigForm,
   Feedback,
+  FieldLabel,
   Modal,
   ObservationTable,
   Pagination,
@@ -100,9 +101,14 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
       <p className="muted">
         Up to 10,000 endpoints per import. Existing host/port pairs are skipped.
       </p>
-      <label htmlFor="import-format">Format</label>
+      <FieldLabel
+        htmlFor="import-format"
+        label="Format"
+        help="Select the parser for pasted or uploaded targets. Separate hosts and ports generate their Cartesian product only after explicit confirmation. Preview validates before anything is saved."
+      />
       <select
         id="import-format"
+        aria-describedby="import-format-help"
         value={format}
         onChange={(e) => {
           setFormat(e.target.value);
@@ -116,13 +122,25 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
       </select>
       {format === "cartesian" ? (
         <>
-          <label htmlFor="hosts-file">hosts.txt</label>
+          <FieldLabel
+            htmlFor="hosts-file"
+            label="hosts.txt"
+            help="Upload the host list for Cartesian import. Each host is combined with every port in the separate port list; review the preview before applying."
+          />
           <input
             id="hosts-file"
+            aria-describedby="hosts-file-help"
             type="file"
             onChange={(e) => void read(e.target.files?.[0], setHosts)}
           />
+          <FieldLabel
+            htmlFor="import-hosts"
+            label="Hosts"
+            help="Paste the host list instead of uploading hosts.txt. DNS names, IPv4 and IPv6 addresses are supported. The preview validates the combined target list."
+          />
           <textarea
+            id="import-hosts"
+            aria-describedby="import-hosts-help"
             aria-label="Hosts"
             value={hosts}
             onChange={(e) => {
@@ -131,13 +149,25 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
             }}
             placeholder="example.com&#10;example.net"
           />
-          <label htmlFor="ports-file">ports.txt</label>
+          <FieldLabel
+            htmlFor="ports-file"
+            label="ports.txt"
+            help="Upload the port list for Cartesian import. Ports must be from 1 to 65535. Each listed port is combined with every host."
+          />
           <input
             id="ports-file"
+            aria-describedby="ports-file-help"
             type="file"
             onChange={(e) => void read(e.target.files?.[0], setPorts)}
           />
+          <FieldLabel
+            htmlFor="import-ports"
+            label="Ports"
+            help="Paste the port list instead of uploading ports.txt. Every listed port is paired with every host; inspect the proposed count before importing."
+          />
           <textarea
+            id="import-ports"
+            aria-describedby="import-ports-help"
             aria-label="Ports"
             value={ports}
             onChange={(e) => {
@@ -146,8 +176,10 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
             }}
             placeholder="80&#10;443"
           />
-          <label className="check">
+          <div className="check">
             <input
+              id="import-cartesian"
+              aria-describedby="import-cartesian-help"
               type="checkbox"
               checked={cartesian}
               onChange={(e) => {
@@ -155,20 +187,34 @@ function Import({ close, done }: { close: () => void; done: () => void }) {
                 setPreview(undefined);
               }}
             />
-            Create every host/port combination
-          </label>
+            <FieldLabel
+              htmlFor="import-cartesian"
+              label="Create every host/port combination"
+              help="Explicitly allow the Cartesian product of both lists. This can create many endpoints. Validation and a preview are still required before applying it."
+            />
+          </div>
         </>
       ) : (
         <>
-          <label htmlFor="import-file">Choose a file</label>
+          <FieldLabel
+            htmlFor="import-file"
+            label="Choose a file"
+            help="Read target data from a local file using the selected format. Imports are limited to 1 MiB and 10000 rows; preview is required before saving endpoints."
+          />
           <input
             id="import-file"
+            aria-describedby="import-file-help"
             type="file"
             onChange={(e) => void read(e.target.files?.[0], setData)}
           />
-          <label htmlFor="import-data">Or paste content</label>
+          <FieldLabel
+            htmlFor="import-data"
+            label="Or paste content"
+            help="Paste targets in the selected format instead of uploading a file. Existing host/port pairs are skipped, and an import containing validation errors cannot be applied."
+          />
           <textarea
             id="import-data"
+            aria-describedby="import-data-help"
             rows={8}
             value={data}
             onChange={(e) => {
@@ -273,11 +319,21 @@ export function Endpoints({ writable }: { writable: boolean }) {
   const policies = useResource<Page<Entity>>("/policies?limit=200");
   const groups = useResource<Page<Entity>>("/groups?limit=200");
   const fields: Field[] = [
-    { key: "name", label: "Display name" },
-    { key: "host", label: "Hostname or IP address", required: true },
+    {
+      key: "name",
+      label: "Display name",
+      help: "Name shown in the inventory and incident titles. If empty, the controller uses the hostname and port. Renaming keeps current observations.",
+    },
+    {
+      key: "host",
+      label: "Hostname or IP address",
+      help: "Authorized DNS name, IPv4 address or IPv6 address to check. Changing it expires old tasks and clears current observations until new checks finish.",
+      required: true,
+    },
     {
       key: "port",
       label: "TCP port",
+      help: "Destination TCP port, from 1 to 65535. A successful connection means the TCP service is reachable, not that its application is healthy. Changing it invalidates old checks.",
       type: "number",
       required: true,
       min: 1,
@@ -286,6 +342,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
     {
       key: "policy_id",
       label: "Monitoring policy",
+      help: "Policy controlling the interval, connection deadline, replication, quorum and eligible agents for this endpoint.",
       type: "select",
       options: policies.data?.items.map((p) => ({
         value: p.id,
@@ -295,6 +352,7 @@ export function Endpoints({ writable }: { writable: boolean }) {
     {
       key: "group_id",
       label: "Target group",
+      help: "Optional inventory group used for filtering and group-based notification routing. A group cannot be deleted while endpoints reference it.",
       type: "select",
       options: [
         { value: "", label: "No group" },
@@ -304,12 +362,17 @@ export function Endpoints({ writable }: { writable: boolean }) {
         })) ?? []),
       ],
     },
-    { key: "enabled", label: "Monitoring enabled", type: "boolean" },
+    {
+      key: "enabled",
+      label: "Monitoring enabled",
+      help: "Allow scheduling checks and using this endpoint in failure correlation. Disabling monitoring makes the aggregate UNKNOWN; it does not prove recovery.",
+      type: "boolean",
+    },
     {
       key: "labels",
       label: "Labels",
       type: "json",
-      help: 'JSON object, for example {"service":"example"}',
+      help: 'Endpoint label metadata included in incident evidence and matched by alert rules. Use a JSON object, for example {"service":"example"}.',
     },
   ];
   return (
