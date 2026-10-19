@@ -18,7 +18,8 @@ roles: Off, 5, 10, 30 or 60 seconds, initially 10. Monitoring views load data on
 when the setting changes and start the selected schedule; Off disables periodic
 reads. Controller and account settings remain on demand.
 Forms and filters stay open, and navigation or saved changes may still fetch
-data. No controller restart is required and agent monitoring intervals are
+data. With Off selected, change the interval or leave and reopen the view to load
+data again. No controller restart is required and agent monitoring intervals are
 unaffected. If browser storage is unavailable, the selection lasts for the
 current page session.
 

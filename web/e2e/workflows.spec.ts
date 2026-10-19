@@ -224,9 +224,16 @@ test("agent health, refresh preferences and sign out work without losing form dr
     .click();
   await overviewLoaded;
   await expect(page.getByText(/automatic refresh off/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Refresh", exact: true }),
+  ).toHaveCount(0);
   const overviewRefreshed = waitForOverview();
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await interval.selectOption("5");
   await overviewRefreshed;
+  await waitForOverview();
+  const overviewStopped = waitForOverview();
+  await interval.selectOption("0");
+  await overviewStopped;
 
   await navigation
     .getByRole("button", { name: "Endpoints", exact: true })

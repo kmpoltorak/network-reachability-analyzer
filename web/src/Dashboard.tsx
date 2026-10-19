@@ -71,19 +71,7 @@ export function Dashboard() {
   const d = summary.data;
   return (
     <>
-      <div className="toolbar">
-        <p className="muted">
-          Independent observations. Explainable decisions.
-        </p>
-        <button
-          onClick={() => {
-            summary.refresh();
-            incidents.refresh();
-          }}
-        >
-          Refresh
-        </button>
-      </div>
+      <p className="muted">Independent observations. Explainable decisions.</p>
       <Feedback error={summary.error} loading={summary.loading} />
       {d && (
         <>

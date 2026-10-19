@@ -94,6 +94,7 @@ test.each(["default", "invalid", "blocked"])(
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await screen.findByRole("navigation");
     expect(authenticated).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Refresh$/ })).toBeNull();
     const interval = screen.getByLabelText("Auto-refresh", {
       exact: true,
     }) as HTMLSelectElement;

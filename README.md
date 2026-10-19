@@ -145,9 +145,9 @@ use JSON fields with their own help text.
 current view. The default is 10 seconds. It applies immediately, preserves open
 forms and filters, and is remembered in this browser when local storage is
 available. It does not change agent check intervals. Monitoring views load data
-once when the setting changes; Off then stops periodic refresh. Navigation, saved
-changes and the dashboard's Refresh button can still load data. Controller and
-account settings are loaded on demand rather than polled.
+once when the setting changes; Off then stops periodic refresh. To load data
+again, change the interval or leave and reopen the view. Saved changes can also
+load data. Controller and account settings are loaded on demand rather than polled.
 
 **Theme** offers Light, Dark and System, with System selected by default. System
 follows the operating system's appearance, including changes while the page is
