@@ -1,6 +1,6 @@
 module github.com/kmpoltorak/network-reachability-analyzer
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect

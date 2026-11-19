@@ -137,7 +137,7 @@ login response) on mutations. JSON requests need
 
 ## Development
 
-Go 1.27.2+, Node 20.19+ or 22.12+, pnpm 10.34.7 and PostgreSQL 17.
+Go 1.27.4+, Node 20.19+ or 22.12+, pnpm 10.34.7 and PostgreSQL 17.
 
 ```sh
 make build    # frontend (embedded into the controller), then bin/controller, bin/agent, bin/loadgen
