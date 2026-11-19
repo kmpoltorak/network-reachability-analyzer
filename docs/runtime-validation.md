@@ -18,7 +18,7 @@ private bridge is inside its VM and cannot be used directly by this host driver.
 Its bounded readiness/convergence timeouts can fail under insufficient capacity.
 It removes its own containers, volumes and image tags on completion or failure.
 Reports and temporary credentials/state dumps remain Git-ignored. CI runs 1,000
-endpoints and retains the successful `runtime-report` artifact.
+endpoints and retains the successful `runtime-report` artifact for three days.
 
 ## Scenarios
 

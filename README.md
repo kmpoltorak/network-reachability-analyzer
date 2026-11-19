@@ -156,7 +156,8 @@ Browser tests drive Chromium against a real controller and agent on desktop and
 mobile viewports. CI also runs the full Compose deployment and drops SYN packets
 in a private network namespace to check the real connection deadline. A
 [runtime drill](docs/runtime-validation.md) covers two controllers, process loss
-and restore. To run the controller natively, set `NRA_DATABASE_URL` and
+and restore. CI artifacts expire after three days.
+To run the controller natively, set `NRA_DATABASE_URL` and
 `NRA_ADMIN_PASSWORD`, then `NRA_SECURE_COOKIES=false bin/controller -config configs/controller.yaml`.
 
 Built with an AI coding assistant. I wrote the spec and reviewed every change.

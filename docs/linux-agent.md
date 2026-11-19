@@ -17,6 +17,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/nra-agent-linux-
 Copy that binary to the Linux host, together with this repository's `scripts`,
 `configs` and `deployments/systemd` directories, or clone the repository there.
 CI also attaches `linux-agents` build artifacts to successful verification runs.
+These artifacts expire after three days.
 Use binaries from a revision you have reviewed and tested.
 
 ## Install
